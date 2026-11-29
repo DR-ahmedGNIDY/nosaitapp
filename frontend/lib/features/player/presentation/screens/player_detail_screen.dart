@@ -539,7 +539,13 @@ class _PlayerDetailContent extends ConsumerWidget {
                     playerId: player.id,
                     academyId: academyId,
                     playerName: player.fullName,
-                    canEdit: canEdit,
+                    // زر "إضافة تقييم" فقط لمن يملك الصلاحية (الـ backend يرفض
+                    // حساب admin بلا record_evaluations بـ 403).
+                    canEdit: canEdit &&
+                        (isSuperAdmin ||
+                            (authState?.user
+                                    ?.hasPermission('record_evaluations') ??
+                                false)),
                   ),
                   Gap(8.h),
                   OutlinedButton.icon(

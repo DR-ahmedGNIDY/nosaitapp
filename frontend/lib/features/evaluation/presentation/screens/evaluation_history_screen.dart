@@ -101,7 +101,10 @@ class _EvaluationHistoryScreenState
     final isSuperAdmin = authState?.user?.isSuperAdmin ?? false;
     final isAcademyLevelSame =
         !isSuperAdmin && authState?.user?.academyId == widget.academyId;
-    final canEdit = isSuperAdmin || isAcademyLevelSame;
+    // الإضافة/الحذف تتطلب record_evaluations لحسابات admin (نفس قاعدة الـ backend).
+    final canEdit = isSuperAdmin ||
+        (isAcademyLevelSame &&
+            (authState?.user?.hasPermission('record_evaluations') ?? false));
     final theme = Theme.of(context);
 
     return Scaffold(

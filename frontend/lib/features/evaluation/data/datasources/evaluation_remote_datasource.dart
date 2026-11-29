@@ -80,7 +80,8 @@ class EvaluationRemoteDatasourceImpl implements EvaluationRemoteDatasource {
       'limit': limit,
     };
     final response = await _apiClient.get(
-      '/players/$playerId/evaluations',
+      // المسار الصحيح في الـ backend (كان /players/:id/evaluations غير موجود ⇒ 404).
+      '/evaluations/player/$playerId',
       queryParameters: queryParams,
     );
     final body = response.data as Map<String, dynamic>;

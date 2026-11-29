@@ -324,6 +324,8 @@ class _AddEvaluationScreenState extends ConsumerState<AddEvaluationScreen> {
             TextFormField(
               controller: _notesController,
               maxLines: 3,
+              // نفس حد الـ backend (أكثر من 500 حرف كان يرجع خطأ 400).
+              maxLength: 500,
               decoration: InputDecoration(
                 labelText: AppStrings.notes,
                 hintText: 'ملاحظات اختيارية...',

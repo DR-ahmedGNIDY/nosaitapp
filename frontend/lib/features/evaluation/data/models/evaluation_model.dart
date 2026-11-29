@@ -46,12 +46,13 @@ class EvaluationModel {
     this.updatedAt,
   });
 
+  // آمن من null: مقيِّم محذوف/غير معروف كان يُسقط قراءة التقييم كلها (cast).
   String get evaluatorId => evaluatorRaw is Map
-      ? (evaluatorRaw as Map)['_id'] as String
-      : evaluatorRaw as String;
+      ? ((evaluatorRaw as Map)['_id']?.toString() ?? '')
+      : (evaluatorRaw?.toString() ?? '');
 
   String? get evaluatorName => evaluatorRaw is Map
-      ? (evaluatorRaw as Map)['name'] as String?
+      ? (evaluatorRaw as Map)['name']?.toString()
       : null;
 
   factory EvaluationModel.fromJson(Map<String, dynamic> json) =>

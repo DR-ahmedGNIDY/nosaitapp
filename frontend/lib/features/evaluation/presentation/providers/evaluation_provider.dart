@@ -37,8 +37,16 @@ class PlayerEvaluationsNotifier
 
   Future<void> setPlayer(String playerId) async {
     _playerId = playerId;
+    await _load();
+  }
+
+  Future<void> _load() async {
+    final requested = _playerId;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() => _fetchEvaluations());
+    final next = await AsyncValue.guard(() => _fetchEvaluations());
+    // الـ provider مشترك بين اللاعبين: تجاهل رداً قديماً لو اتفتح سجل لاعب
+    // تاني أثناء الطلب (كان يظهر سجل اللاعب السابق).
+    if (requested == _playerId) state = next;
   }
 
   Future<EvaluationsState> _fetchEvaluations({int page = 1}) async {
@@ -51,10 +59,7 @@ class PlayerEvaluationsNotifier
     );
   }
 
-  Future<void> refresh() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() => _fetchEvaluations());
-  }
+  Future<void> refresh() => _load();
 
   Future<String?> createEvaluation({
     required double fitness,

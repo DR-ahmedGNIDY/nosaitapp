@@ -10,7 +10,7 @@ EvaluationModel _$EvaluationModelFromJson(Map<String, dynamic> json) =>
     EvaluationModel(
       id: json['_id'] as String,
       academyId: json['academyId'] as String,
-      playerId: json['playerId'] as String,
+      playerId: json['playerId'] as String? ?? '',
       playerName: json['playerName'] as String?,
       playerCode: json['playerCode'] as String?,
       evaluatorRaw: json['evaluatorId'],
