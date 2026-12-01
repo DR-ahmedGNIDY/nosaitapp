@@ -14,8 +14,13 @@ class PayrollEntity extends Equatable {
   final String deductionType;
   final double deductionValue;
   final double deductionAmount;
+  /// صافي الراتب اللي هيتسلّم (بعد خصم الغياب وخصم السلف).
   final double netSalary;
   final String status; // 'pending' | 'paid'
+  /// خصم السلف من راتب الشهر (0 = لا سلف).
+  final double advanceDeduction;
+  /// الصافي قبل خصم السلف.
+  final double netBeforeAdvances;
   final DateTime? paidAt;
 
   const PayrollEntity({
@@ -35,13 +40,16 @@ class PayrollEntity extends Equatable {
     required this.netSalary,
     required this.status,
     this.paidAt,
-  });
+    this.advanceDeduction = 0,
+    double? netBeforeAdvances,
+  }) : netBeforeAdvances = netBeforeAdvances ?? netSalary;
 
   @override
   List<Object?> get props => [
         id, academyId, staffId, staffName, staffPosition, month, baseSalary,
         monthlyAttendanceTarget, presentCount, absentCount, deductionType,
         deductionValue, deductionAmount, netSalary, status, paidAt,
+        advanceDeduction, netBeforeAdvances,
       ];
 }
 

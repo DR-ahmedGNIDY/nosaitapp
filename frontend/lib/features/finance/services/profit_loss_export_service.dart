@@ -63,6 +63,7 @@ class ProfitLossExportService {
       PlRow('إجمالي الإيرادات', d.revenueTotal, total: true),
       for (final e in cats) PlRow('مصروفات: ${expenseCategoryLabels[e.key] ?? e.key}', e.value),
       PlRow('الرواتب المصروفة', d.payrollPaid),
+      if (d.payrollAdvances > 0) PlRow('سلف الموظفين المصروفة', d.payrollAdvances),
       PlRow('إجمالي التكاليف', d.costsTotal, total: true),
       PlRow(d.isProfit ? 'صافي الربح' : 'صافي الخسارة', d.netProfit, total: true, net: true),
     ];

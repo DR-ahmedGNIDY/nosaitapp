@@ -17,6 +17,8 @@ class PayrollModel {
   final double netSalary;
   final String status;
   final String? paidAtStr;
+  final double advanceDeduction;
+  final double? netBeforeAdvances;
 
   const PayrollModel({
     required this.id,
@@ -35,6 +37,8 @@ class PayrollModel {
     required this.netSalary,
     required this.status,
     this.paidAtStr,
+    this.advanceDeduction = 0,
+    this.netBeforeAdvances,
   });
 
   factory PayrollModel.fromJson(Map<String, dynamic> json) {
@@ -61,6 +65,8 @@ class PayrollModel {
       netSalary: (json['netSalary'] as num).toDouble(),
       status: json['status'] as String,
       paidAtStr: json['paidAt'] as String?,
+      advanceDeduction: (json['advanceDeductionTotal'] as num?)?.toDouble() ?? 0,
+      netBeforeAdvances: (json['netBeforeAdvances'] as num?)?.toDouble(),
     );
   }
 
@@ -81,6 +87,8 @@ class PayrollModel {
         netSalary: netSalary,
         status: status,
         paidAt: paidAtStr != null ? DateTime.parse(paidAtStr!) : null,
+        advanceDeduction: advanceDeduction,
+        netBeforeAdvances: netBeforeAdvances,
       );
 }
 

@@ -149,6 +149,8 @@ class RecentActivityEntity extends Equatable {
       'RENEW_SUBSCRIPTION' => 'قام بتجديد اشتراك اللاعب',
       'DELETE_SUBSCRIPTION' => 'قام بحذف اشتراك اللاعب',
       'ADD_PAYMENT' => 'قام بتسجيل دفعة للاعب',
+      'ADD_SALARY_ADVANCE' => 'قام بتسجيل سلفة لموظف',
+      'DELETE_SALARY_ADVANCE' => 'قام بحذف سلفة موظف',
       'DELETE_PAYMENT' => 'قام بحذف دفعة للاعب',
       'FREEZE_SUBSCRIPTION' => 'قام بتجميد اشتراك اللاعب',
       'UNFREEZE_SUBSCRIPTION' => 'قام بفك تجميد اشتراك اللاعب',

@@ -29,6 +29,8 @@ class ProfitLossEntity {
   final Map<String, double> expensesByCategory;
   final double expensesTotal;
   final double payrollPaid;
+  /// سلف الموظفين المصروفة في الفترة (تكلفة يوم صرفها).
+  final double payrollAdvances;
   final double payrollPendingDue;
 
   final double costsTotal;
@@ -65,6 +67,7 @@ class ProfitLossEntity {
     required this.expensesByCategory,
     required this.expensesTotal,
     required this.payrollPaid,
+    this.payrollAdvances = 0,
     required this.payrollPendingDue,
     required this.costsTotal,
     required this.netProfit,
@@ -114,6 +117,7 @@ class ProfitLossEntity {
       expensesByCategory: amounts(m(expenses, 'byCategory')),
       expensesTotal: n(expenses['total']),
       payrollPaid: n(payroll['paid']),
+      payrollAdvances: n(payroll['advances']),
       payrollPendingDue: n(payroll['pendingDue']),
       costsTotal: n(json['costsTotal']),
       netProfit: n(json['netProfit']),

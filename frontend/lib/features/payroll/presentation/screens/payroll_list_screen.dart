@@ -1,6 +1,7 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/features/payroll/presentation/providers/payroll_provider.dart';
 import 'package:basketball_academy/features/payroll/presentation/screens/payroll_report_screen.dart';
+import 'package:basketball_academy/features/payroll/presentation/screens/salary_advances_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -78,6 +79,16 @@ class _PayrollListScreenState extends ConsumerState<PayrollListScreen> {
         centerTitle: true,
         actions: [
           IconButton(
+            icon: const Icon(Icons.request_quote_outlined),
+            tooltip: 'سلف الموظفين',
+            onPressed: () async {
+              final changed = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const SalaryAdvancesScreen()),
+              );
+              if (changed == true && mounted) ref.read(payrollProvider.notifier).load(_month);
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.bar_chart_outlined),
             tooltip: 'تقرير الرواتب',
             onPressed: () => Navigator.of(context).push(
@@ -150,6 +161,9 @@ class _PayrollListScreenState extends ConsumerState<PayrollListScreen> {
                           Gap(8.h),
                           Text('الراتب الأساسي: ${p.baseSalary.toStringAsFixed(0)}', style: TextStyle(fontSize: 12.sp)),
                           Text('الغياب: ${p.absentCount} يوم • الخصم: ${p.deductionAmount.toStringAsFixed(0)}', style: TextStyle(fontSize: 12.sp)),
+                          if (p.advanceDeduction > 0)
+                            Text('خصم سلفة: ${p.advanceDeduction.toStringAsFixed(0)} (الصافي قبلها ${p.netBeforeAdvances.toStringAsFixed(0)})',
+                                style: TextStyle(fontSize: 12.sp, color: AppColors.warning)),
                           Text('صافي الراتب: ${p.netSalary.toStringAsFixed(0)}', style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w700, color: AppColors.success)),
                           if (!isPaid) ...[
                             Gap(8.h),
