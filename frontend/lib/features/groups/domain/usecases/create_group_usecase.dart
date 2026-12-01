@@ -10,6 +10,8 @@ class CreateGroupParams {
   final String? sportId;
   final String? ageGroup;
   final int? capacity;
+  // حقول إضافية (مدرب المجموعة وسعرها الخاص) تُرسل كما هي.
+  final Map<String, dynamic>? extra;
 
   const CreateGroupParams({
     required this.name,
@@ -17,6 +19,7 @@ class CreateGroupParams {
     this.sportId,
     this.ageGroup,
     this.capacity,
+    this.extra,
   });
 }
 
@@ -33,6 +36,7 @@ class CreateGroupUsecase extends UseCase<GroupEntity, CreateGroupParams> {
       sportId: params.sportId,
       ageGroup: params.ageGroup,
       capacity: params.capacity,
+      extra: params.extra,
     );
   }
 }

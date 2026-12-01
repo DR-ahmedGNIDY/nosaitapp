@@ -13,6 +13,10 @@ class ReceiptEntity {
   final String recordedByName;
   final SubscriptionType subscriptionType;
   final double subscriptionAmount;
+  /// الخصم (0 = بلا خصم) والسعر قبله.
+  final double discountAmount;
+  final double baseAmount;
+  final String discountReason;
   final DateTime startDate;
   final DateTime endDate;
   final double paidToDate;
@@ -39,6 +43,9 @@ class ReceiptEntity {
     required this.recordedByName,
     required this.subscriptionType,
     required this.subscriptionAmount,
+    this.discountAmount = 0,
+    this.baseAmount = 0,
+    this.discountReason = '',
     required this.startDate,
     required this.endDate,
     required this.paidToDate,
@@ -54,6 +61,8 @@ class ReceiptEntity {
     required this.academyAddress,
     required this.currencyCode,
   });
+
+  bool get hasDiscount => discountAmount > 0.005;
 
   String get methodLabel => PaymentMethods.label(method);
 
@@ -95,6 +104,9 @@ class ReceiptEntity {
           ? SubscriptionType.newSubscription
           : SubscriptionType.renewal,
       subscriptionAmount: n(sub['amount']),
+      discountAmount: n(sub['discountAmount']),
+      baseAmount: sub['baseAmount'] == null ? n(sub['amount']) : n(sub['baseAmount']),
+      discountReason: s(sub['discountReason']),
       startDate: d(sub['startDate']),
       endDate: d(sub['endDate']),
       paidToDate: n(sub['paidToDate']),

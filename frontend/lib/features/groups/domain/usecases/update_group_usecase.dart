@@ -9,6 +9,8 @@ class UpdateGroupParams {
   final String? name;
   final String? ageGroup;
   final int? capacity;
+  // حقول إضافية (مدرب المجموعة وسعرها الخاص) تُرسل كما هي.
+  final Map<String, dynamic>? extra;
   final bool? isActive;
   final String? sportId;
 
@@ -17,6 +19,7 @@ class UpdateGroupParams {
     this.name,
     this.ageGroup,
     this.capacity,
+    this.extra,
     this.isActive,
     this.sportId,
   });
@@ -34,6 +37,7 @@ class UpdateGroupUsecase extends UseCase<GroupEntity, UpdateGroupParams> {
       name: params.name,
       ageGroup: params.ageGroup,
       capacity: params.capacity,
+      extra: params.extra,
       isActive: params.isActive,
       sportId: params.sportId,
     );

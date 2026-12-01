@@ -3,6 +3,7 @@ import 'package:basketball_academy/core/constants/app_strings.dart';
 import 'package:basketball_academy/features/academy/presentation/providers/currency_provider.dart';
 import 'package:basketball_academy/features/subscription/presentation/providers/subscription_provider.dart';
 import 'package:basketball_academy/features/subscription/presentation/widgets/payment_widgets.dart';
+import 'package:basketball_academy/features/subscription/presentation/widgets/subscription_price_section.dart';
 import 'package:basketball_academy/core/widgets/platform_blocked_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,7 +32,8 @@ class RenewSubscriptionScreen extends ConsumerStatefulWidget {
 class _RenewSubscriptionScreenState
     extends ConsumerState<RenewSubscriptionScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _amountController = TextEditingController();
+  // السعر (يتملي من سعر المجموعة/آخر سعر) + الخصم + المطلوب بعده.
+  final _price = SubscriptionPriceController();
   final _notesController = TextEditingController();
   final _sessionsController = TextEditingController();
   final _payment = InitialPaymentController();
@@ -53,7 +55,7 @@ class _RenewSubscriptionScreenState
 
   @override
   void dispose() {
-    _amountController.dispose();
+    _price.dispose();
     _notesController.dispose();
     _sessionsController.dispose();
     _payment.dispose();
@@ -96,7 +98,8 @@ class _RenewSubscriptionScreenState
 
     setState(() => _isLoading = true);
 
-    final amount = double.parse(_amountController.text.trim());
+    // amount = المطلوب بعد الخصم؛ الخصم يُرسل منفصلاً ويظهر في سجل الاشتراك.
+    final amount = _price.net;
     final result = await ref
         .read(playerSubscriptionsProvider(widget.playerId).notifier)
         .createSubscription(
@@ -105,6 +108,8 @@ class _RenewSubscriptionScreenState
           amount: amount,
           paidAmount: _payment.paidAmountFor(amount),
           paymentMethod: _payment.method,
+          discountAmount: _price.discount > 0 ? _price.discount : null,
+          discountReason: _price.reason,
           startDate: _startDate,
           endDate: _endDate,
           notes: _notesController.text.trim().isEmpty
@@ -202,48 +207,18 @@ class _RenewSubscriptionScreenState
               ),
               Gap(24.h),
 
-              // Amount field
-              Text(
-                AppStrings.subscriptionAmount,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: AppColors.grey700,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Gap(8.h),
-              TextFormField(
-                controller: _amountController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d+\.?\d{0,2}')),
-                ],
-                decoration: InputDecoration(
-                  hintText: 'مثال: 500',
-                  prefixIcon: const Icon(Icons.monetization_on_outlined),
-                  suffixText: currencyLabel,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12.r),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return AppStrings.required;
-                  }
-                  final amount = double.tryParse(value.trim());
-                  if (amount == null || amount <= 0) {
-                    return 'الرجاء إدخال مبلغ صحيح';
-                  }
-                  return null;
-                },
+              // السعر + الخصم (المطلوب بعد الخصم يُستخدم في الدفع)
+              SubscriptionPriceSection(
+                controller: _price,
+                playerId: widget.playerId,
+                currencyLabel: currencyLabel,
               ),
               Gap(12.h),
 
               // الدفع: كامل أو جزئي + طريقة الدفع
               InitialPaymentSection(
                 controller: _payment,
-                amountController: _amountController,
+                amountController: _price.netController,
                 currencyLabel: currencyLabel,
               ),
               Gap(20.h),

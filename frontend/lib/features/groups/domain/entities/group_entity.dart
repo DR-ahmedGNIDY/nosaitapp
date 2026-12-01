@@ -11,6 +11,12 @@ class GroupEntity extends Equatable {
   final int playersCount;
   final int? occupationRate;
   final int order;
+  // مدرب المجموعة (موظف) — اختياري.
+  final String? coachId;
+  final String? coachName;
+  // سعر اشتراك خاص بالمجموعة — يملأ مبلغ الاشتراك تلقائياً.
+  final bool customPriceEnabled;
+  final double? customPrice;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -25,6 +31,10 @@ class GroupEntity extends Equatable {
     this.playersCount = 0,
     this.occupationRate,
     this.order = 0,
+    this.coachId,
+    this.coachName,
+    this.customPriceEnabled = false,
+    this.customPrice,
     required this.createdAt,
     this.updatedAt,
   });
@@ -40,6 +50,10 @@ class GroupEntity extends Equatable {
         playersCount: playersCount ?? this.playersCount,
         occupationRate: occupationRate,
         order: order ?? this.order,
+        coachId: coachId,
+        coachName: coachName,
+        customPriceEnabled: customPriceEnabled,
+        customPrice: customPrice,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );
@@ -50,6 +64,9 @@ class GroupEntity extends Equatable {
 
   /// المجموعة ممتلئة عند بلوغ السعة القصوى.
   bool get isFull => capacity != null && playersCount >= capacity!;
+
+  /// سعر المجموعة الفعّال (null لو غير مُفعّل).
+  double? get effectivePrice => customPriceEnabled ? customPrice : null;
 
   @override
   List<Object?> get props => [
@@ -63,6 +80,10 @@ class GroupEntity extends Equatable {
         playersCount,
         occupationRate,
         order,
+        coachId,
+        coachName,
+        customPriceEnabled,
+        customPrice,
         createdAt,
         updatedAt,
       ];

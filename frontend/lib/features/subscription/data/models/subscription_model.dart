@@ -31,6 +31,13 @@ class SubscriptionModel {
   final String? freezeStatus;
   @JsonKey(includeFromJson: false, includeToJson: false)
   final Map<String, dynamic>? currentFreeze;
+  /// الخصم: السعر قبل الخصم (null = بلا خصم) + قيمته وسببه.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final double? baseAmount;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final double discountAmount;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final String? discountReason;
   @JsonKey(name: 'created_at')
   final DateTime createdAt;
   @JsonKey(name: 'updated_at')
@@ -55,6 +62,9 @@ class SubscriptionModel {
     this.payments = const [],
     this.freezeStatus,
     this.currentFreeze,
+    this.baseAmount,
+    this.discountAmount = 0,
+    this.discountReason,
     required this.createdAt,
     this.updatedAt,
   });
@@ -126,6 +136,10 @@ class SubscriptionModel {
       payments: _parsePayments(json['payments']),
       freezeStatus: json['freezeStatus'] as String?,
       currentFreeze: (json['currentFreeze'] as Map?)?.cast<String, dynamic>(),
+      baseAmount: (json['baseAmount'] as num?)?.toDouble(),
+      discountAmount:
+          ((json['discount'] as Map?)?['amount'] as num?)?.toDouble() ?? 0,
+      discountReason: (json['discount'] as Map?)?['reason'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: json['updated_at'] == null
           ? null
@@ -159,6 +173,9 @@ class SubscriptionModel {
         freezeEnd: _date(currentFreeze?['endDate']),
         freezeDays: (currentFreeze?['days'] as num?)?.toInt() ?? 0,
         freezeReason: currentFreeze?['reason'] as String?,
+        baseAmountRaw: baseAmount,
+        discountAmount: discountAmount,
+        discountReason: discountReason,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );

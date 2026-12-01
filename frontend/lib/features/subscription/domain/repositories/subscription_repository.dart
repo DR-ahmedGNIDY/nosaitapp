@@ -42,6 +42,8 @@ abstract class SubscriptionRepository {
     String? academyId,
     double? paidAmount,
     String? paymentMethod,
+    double? discountAmount,
+    String? discountReason,
   });
 
   Future<Either<Failure, SubscriptionEntity>> addPayment({

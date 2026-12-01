@@ -17,6 +17,10 @@ GroupModel _$GroupModelFromJson(Map<String, dynamic> json) => GroupModel(
       playersCount: (json['playersCount'] as num?)?.toInt() ?? 0,
       occupationRate: (json['occupationRate'] as num?)?.toInt(),
       order: (json['order'] as num?)?.toInt() ?? 0,
+      coachId: json['coachId'] as String?,
+      coachName: json['coachName'] as String?,
+      customPriceEnabled: json['customPriceEnabled'] as bool? ?? false,
+      customPrice: (json['customPrice'] as num?)?.toDouble(),
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: json['updated_at'] == null
           ? null
@@ -35,6 +39,10 @@ Map<String, dynamic> _$GroupModelToJson(GroupModel instance) =>
       'playersCount': instance.playersCount,
       'occupationRate': instance.occupationRate,
       'order': instance.order,
+      'coachId': instance.coachId,
+      'coachName': instance.coachName,
+      'customPriceEnabled': instance.customPriceEnabled,
+      'customPrice': instance.customPrice,
       'created_at': instance.createdAt.toIso8601String(),
       'updated_at': instance.updatedAt?.toIso8601String(),
     };

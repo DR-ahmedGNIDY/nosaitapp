@@ -147,6 +147,11 @@ class ReceiptPdfService {
               pw.SizedBox(height: 4),
               row('النوع', r.typeLabel),
               row('الفترة', '${df.format(r.startDate)} - ${df.format(r.endDate)}'),
+              if (r.hasDiscount) ...[
+                row('السعر قبل الخصم', '${money(r.baseAmount)} $currency'),
+                row('الخصم',
+                    '${money(r.discountAmount)} $currency${r.discountReason.isEmpty ? '' : ' (${r.discountReason})'}'),
+              ],
               row('قيمة الاشتراك', '${money(r.subscriptionAmount)} $currency'),
             ]),
             pw.SizedBox(height: 7),
@@ -226,6 +231,8 @@ class ReceiptPdfService {
       'المبلغ المدفوع: ${money(r.amount)} $currency (${r.methodLabel})',
       'التاريخ: ${df.format(r.date)}',
       'الاشتراك: ${df.format(r.startDate)} - ${df.format(r.endDate)}',
+      if (r.hasDiscount)
+        'خصم: ${money(r.discountAmount)} $currency من ${money(r.baseAmount)} $currency',
       r.fullyPaid
           ? 'الاشتراك مدفوع بالكامل ✅'
           : 'المتبقي: ${money(r.remainingAfter)} $currency',

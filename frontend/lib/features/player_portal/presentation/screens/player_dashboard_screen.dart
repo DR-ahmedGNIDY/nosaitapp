@@ -114,6 +114,10 @@ class PlayerDashboardScreen extends ConsumerWidget {
                 if (alert != null) ...[alert, Gap(16.h)],
                 if (debtAlert != null) ...[debtAlert, Gap(16.h)],
                 _statsRow(sub, attendance, latestEval),
+                if (_discountNote(sub) != null) ...[
+                  Gap(8.h),
+                  _discountNote(sub)!,
+                ],
                 Gap(16.h),
                 _quickActions(context, ref),
                 Gap(16.h),
@@ -402,6 +406,28 @@ class PlayerDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  // ── خصم الاشتراك الحالي (لو موجود) ──
+  Widget? _discountNote(Map<String, dynamic>? sub) {
+    final d = (sub?['discountAmount'] as num?)?.toDouble() ?? 0;
+    if (d <= 0) return null;
+    final base = (sub?['baseAmount'] as num?)?.toDouble();
+    String f(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+    return Row(
+      children: [
+        const Icon(Icons.discount_outlined, size: 18, color: AppColors.success),
+        Gap(6.w),
+        Expanded(
+          child: Text(
+            base == null
+                ? 'اشتراكك عليه خصم ${f(d)}'
+                : 'اشتراكك عليه خصم ${f(d)} من ${f(base)}',
+            style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
     );
   }
 

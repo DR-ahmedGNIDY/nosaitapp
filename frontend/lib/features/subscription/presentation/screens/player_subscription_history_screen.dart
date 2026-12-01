@@ -463,6 +463,18 @@ class _SubscriptionCard extends StatelessWidget {
                   ),
                 ],
               ),
+              // الخصم: السعر الأصلي − الخصم = المطلوب (+ السبب).
+              if (subscription.hasDiscount) ...[
+                Gap(4.h),
+                Text(
+                  'السعر ${subscription.baseAmount.toStringAsFixed(0)} • خصم ${subscription.discountAmount.toStringAsFixed(0)} '
+                  '${(subscription.discountReason ?? '').trim().isEmpty ? '' : ' (${subscription.discountReason!.trim()})'}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.success,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               if (subscription.hasDebt || subscription.payments.length > 1) ...[
                 Gap(8.h),
                 PaymentProgress(

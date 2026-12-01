@@ -30,6 +30,7 @@ abstract class GroupsRemoteDatasource {
     String? sportId,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
   });
 
   Future<GroupModel> updateGroup({
@@ -37,6 +38,7 @@ abstract class GroupsRemoteDatasource {
     String? name,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
     bool? isActive,
     String? sportId,
   });
@@ -130,6 +132,7 @@ class GroupsRemoteDatasourceImpl implements GroupsRemoteDatasource {
     String? sportId,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
   }) async {
     final data = <String, dynamic>{
       'name': name,
@@ -137,6 +140,7 @@ class GroupsRemoteDatasourceImpl implements GroupsRemoteDatasource {
       if (sportId != null && sportId.isNotEmpty) 'sportId': sportId,
       if (ageGroup != null && ageGroup.isNotEmpty) 'ageGroup': ageGroup,
       if (capacity != null) 'capacity': capacity,
+      ...?extra,
     };
     final response = await _apiClient.post('/groups', data: data);
     final body = response.data as Map<String, dynamic>;
@@ -149,6 +153,7 @@ class GroupsRemoteDatasourceImpl implements GroupsRemoteDatasource {
     String? name,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
     bool? isActive,
     String? sportId,
   }) async {
@@ -156,6 +161,7 @@ class GroupsRemoteDatasourceImpl implements GroupsRemoteDatasource {
       if (name != null) 'name': name,
       if (ageGroup != null) 'ageGroup': ageGroup,
       if (capacity != null) 'capacity': capacity,
+      ...?extra,
       if (isActive != null) 'isActive': isActive,
       if (sportId != null) 'sportId': sportId,
     };

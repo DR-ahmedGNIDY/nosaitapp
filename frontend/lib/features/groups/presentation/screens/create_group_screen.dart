@@ -1,5 +1,6 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/features/groups/presentation/providers/groups_provider.dart';
+import 'package:basketball_academy/features/groups/presentation/widgets/group_coach_price_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +20,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _capacityController = TextEditingController();
+  final _coachPrice = GroupCoachPriceController();
 
   bool _isLoading = false;
 
@@ -26,6 +28,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   void dispose() {
     _nameController.dispose();
     _capacityController.dispose();
+    _coachPrice.dispose();
     super.dispose();
   }
 
@@ -38,6 +41,8 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           name: _nameController.text.trim(),
           academyId: widget.academyId,
           capacity: int.tryParse(_capacityController.text.trim()),
+          // المدرب + سعر المجموعة (السعر لمدير الأكاديمية فقط).
+          extra: _coachPrice.toExtra(includePrice: canSetGroupPrice(ref)),
         );
 
     if (!mounted) return;
@@ -82,6 +87,11 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                 keyboardType: TextInputType.number,
                 decoration:
                     const InputDecoration(labelText: 'الحد الأقصى للاعبين (اختياري)'),
+              ),
+              const SizedBox(height: 16),
+              GroupCoachPriceFields(
+                controller: _coachPrice,
+                academyId: widget.academyId,
               ),
               const SizedBox(height: 24),
               ElevatedButton(

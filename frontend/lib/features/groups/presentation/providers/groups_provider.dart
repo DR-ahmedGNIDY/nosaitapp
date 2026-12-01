@@ -138,6 +138,7 @@ class GroupsNotifier extends AsyncNotifier<GroupsState> {
     String? sportId,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
   }) async {
     final result = await _createGroupUsecase(
       CreateGroupParams(
@@ -146,6 +147,7 @@ class GroupsNotifier extends AsyncNotifier<GroupsState> {
         sportId: sportId,
         ageGroup: ageGroup,
         capacity: capacity,
+        extra: extra,
       ),
     );
     return result.fold(
@@ -162,6 +164,7 @@ class GroupsNotifier extends AsyncNotifier<GroupsState> {
     String? name,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
     bool? isActive,
     String? sportId,
   }) async {
@@ -171,6 +174,7 @@ class GroupsNotifier extends AsyncNotifier<GroupsState> {
         name: name,
         ageGroup: ageGroup,
         capacity: capacity,
+        extra: extra,
         isActive: isActive,
         sportId: sportId,
       ),

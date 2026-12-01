@@ -33,6 +33,7 @@ abstract class GroupsRepository {
     String? sportId,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
   });
 
   Future<Either<Failure, GroupEntity>> updateGroup({
@@ -40,6 +41,7 @@ abstract class GroupsRepository {
     String? name,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
     bool? isActive,
     String? sportId,
   });

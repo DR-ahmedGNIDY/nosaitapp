@@ -41,6 +41,8 @@ abstract class SubscriptionRemoteDatasource {
     String? academyId,
     double? paidAmount,
     String? paymentMethod,
+    double? discountAmount,
+    String? discountReason,
   });
 
   /// تسجيل دفعة (قسط) على اشتراك — يرجّع الاشتراك بعد التحديث.
@@ -183,10 +185,15 @@ class SubscriptionRemoteDatasourceImpl implements SubscriptionRemoteDatasource {
     String? academyId,
     double? paidAmount,
     String? paymentMethod,
+    double? discountAmount,
+    String? discountReason,
   }) async {
     final data = <String, dynamic>{
       if (paidAmount != null) 'paidAmount': paidAmount,
       if (paymentMethod != null) 'paymentMethod': paymentMethod,
+      if (discountAmount != null && discountAmount > 0) 'discountAmount': discountAmount,
+      if (discountAmount != null && discountAmount > 0 && (discountReason ?? '').trim().isNotEmpty)
+        'discountReason': discountReason!.trim(),
       'playerId': playerId,
       'type': type,
       'amount': amount,

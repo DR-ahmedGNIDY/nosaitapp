@@ -1,6 +1,7 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/features/groups/domain/entities/group_entity.dart';
 import 'package:basketball_academy/features/groups/presentation/providers/groups_provider.dart';
+import 'package:basketball_academy/features/groups/presentation/widgets/group_coach_price_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +18,7 @@ class _EditGroupScreenState extends ConsumerState<EditGroupScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _capacityController;
+  late final GroupCoachPriceController _coachPrice;
 
   late bool _isActive;
   bool _isLoading = false;
@@ -28,12 +30,18 @@ class _EditGroupScreenState extends ConsumerState<EditGroupScreen> {
     _capacityController =
         TextEditingController(text: widget.group.capacity?.toString() ?? '');
     _isActive = widget.group.isActive;
+    _coachPrice = GroupCoachPriceController(
+      coachId: widget.group.coachId,
+      priceEnabled: widget.group.customPriceEnabled,
+      price: widget.group.customPrice,
+    );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _capacityController.dispose();
+    _coachPrice.dispose();
     super.dispose();
   }
 
@@ -47,6 +55,8 @@ class _EditGroupScreenState extends ConsumerState<EditGroupScreen> {
           name: _nameController.text.trim(),
           capacity: int.tryParse(_capacityController.text.trim()),
           isActive: _isActive,
+          // المدرب + سعر المجموعة (السعر لمدير الأكاديمية فقط).
+          extra: _coachPrice.toExtra(includePrice: canSetGroupPrice(ref)),
         );
 
     if (!mounted) return;
@@ -98,6 +108,11 @@ class _EditGroupScreenState extends ConsumerState<EditGroupScreen> {
                 value: _isActive,
                 onChanged: (v) => setState(() => _isActive = v),
                 contentPadding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 16),
+              GroupCoachPriceFields(
+                controller: _coachPrice,
+                academyId: widget.group.academyId,
               ),
               const SizedBox(height: 16),
               ElevatedButton(

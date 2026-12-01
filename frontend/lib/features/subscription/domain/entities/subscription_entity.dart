@@ -86,6 +86,10 @@ class SubscriptionEntity extends Equatable {
   final DateTime? freezeEnd;
   final int freezeDays;
   final String? freezeReason;
+  /// الخصم: السعر قبل الخصم (null = بلا خصم، والسعر = amount) + قيمته وسببه.
+  final double? baseAmountRaw;
+  final double discountAmount;
+  final String? discountReason;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -111,11 +115,20 @@ class SubscriptionEntity extends Equatable {
     this.freezeEnd,
     this.freezeDays = 0,
     this.freezeReason,
+    this.baseAmountRaw,
+    this.discountAmount = 0,
+    this.discountReason,
     required this.createdAt,
     this.updatedAt,
   });
 
   bool get isExhausted => exhaustedAt != null;
+
+  /// يوجد خصم على هذا الاشتراك.
+  bool get hasDiscount => discountAmount > 0.005;
+
+  /// السعر قبل الخصم (القديم = amount).
+  double get baseAmount => baseAmountRaw ?? amount + discountAmount;
 
   double get paidAmount => paidAmountRaw ?? amount;
 
@@ -215,6 +228,9 @@ class SubscriptionEntity extends Equatable {
         freezeEnd,
         freezeDays,
         freezeReason,
+        baseAmountRaw,
+        discountAmount,
+        discountReason,
         createdAt,
         updatedAt,
       ];

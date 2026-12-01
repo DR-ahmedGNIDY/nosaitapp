@@ -114,6 +114,8 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     String? academyId,
     double? paidAmount,
     String? paymentMethod,
+    double? discountAmount,
+    String? discountReason,
   }) async {
     try {
       final model = await _remoteDatasource.createSubscription(
@@ -127,6 +129,8 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
         academyId: academyId,
         paidAmount: paidAmount,
         paymentMethod: paymentMethod,
+        discountAmount: discountAmount,
+        discountReason: discountReason,
       );
       return Right(model.toEntity());
     } on ValidationException catch (e) {

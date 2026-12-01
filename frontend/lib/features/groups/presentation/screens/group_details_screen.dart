@@ -157,6 +157,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     );
   }
 
+  String _formatPrice(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
   Color _occupationColor(int rate) {
     if (rate >= 90) return AppColors.error;
     if (rate >= 70) return Colors.orange;
@@ -299,6 +302,20 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                             : 'عدد اللاعبين: ${group.playersCount}',
                         style: const TextStyle(color: AppColors.grey600),
                       ),
+                      // المدرب وسعر اشتراك المجموعة الخاص (لو موجودين).
+                      if ((group.coachName ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text('المدرب: ${group.coachName}',
+                            style: const TextStyle(color: AppColors.grey600)),
+                      ],
+                      if (group.effectivePrice != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'سعر اشتراك المجموعة: ${_formatPrice(group.effectivePrice!)}',
+                          style: const TextStyle(
+                              color: AppColors.grey600, fontWeight: FontWeight.w600),
+                        ),
+                      ],
                       if (remaining != null) ...[
                         const SizedBox(height: 4),
                         Text(

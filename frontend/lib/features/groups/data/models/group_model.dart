@@ -19,6 +19,11 @@ class GroupModel {
   final int? occupationRate;
   @JsonKey(defaultValue: 0)
   final int order;
+  final String? coachId;
+  final String? coachName;
+  @JsonKey(defaultValue: false)
+  final bool customPriceEnabled;
+  final double? customPrice;
   // الخادم يُرسل الطوابع الزمنية بصيغة snake_case (created_at / updated_at).
   @JsonKey(name: 'created_at')
   final DateTime createdAt;
@@ -36,6 +41,10 @@ class GroupModel {
     this.playersCount = 0,
     this.occupationRate,
     this.order = 0,
+    this.coachId,
+    this.coachName,
+    this.customPriceEnabled = false,
+    this.customPrice,
     required this.createdAt,
     this.updatedAt,
   });
@@ -56,6 +65,10 @@ class GroupModel {
         playersCount: playersCount,
         occupationRate: occupationRate,
         order: order,
+        coachId: coachId,
+        coachName: coachName,
+        customPriceEnabled: customPriceEnabled,
+        customPrice: customPrice,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );

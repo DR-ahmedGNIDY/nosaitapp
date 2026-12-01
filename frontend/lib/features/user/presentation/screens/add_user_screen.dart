@@ -17,6 +17,7 @@ const _kPermissionOptions = <String, String>{
   'use_store': 'استخدام المتجر',
   'view_reports': 'رؤية التقارير',
   'view_dashboard_revenue': 'رؤية الداشبورد والإحصائيات والإيرادات',
+  'give_discounts': 'إعطاء خصم على الاشتراك',
 };
 
 // ─── بطاقة اختيار الدور — بديل موثوق عن SegmentedButton ───────────────────

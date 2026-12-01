@@ -118,6 +118,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
     String? sportId,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
   }) async {
     try {
       final model = await _remoteDatasource.createGroup(
@@ -126,6 +127,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
         sportId: sportId,
         ageGroup: ageGroup,
         capacity: capacity,
+        extra: extra,
       );
       return Right(model.toEntity());
     } on ValidationException catch (e) {
@@ -149,6 +151,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
     String? name,
     String? ageGroup,
     int? capacity,
+    Map<String, dynamic>? extra,
     bool? isActive,
     String? sportId,
   }) async {
@@ -158,6 +161,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
         name: name,
         ageGroup: ageGroup,
         capacity: capacity,
+        extra: extra,
         isActive: isActive,
         sportId: sportId,
       );

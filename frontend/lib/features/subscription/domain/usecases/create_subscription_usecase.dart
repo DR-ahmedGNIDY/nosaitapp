@@ -16,6 +16,9 @@ class CreateSubscriptionParams {
   /// المدفوع الآن (null ⇒ المبلغ كاملاً).
   final double? paidAmount;
   final String? paymentMethod;
+  // الخصم (اختياري): amount هو المطلوب بعد الخصم.
+  final double? discountAmount;
+  final String? discountReason;
 
   const CreateSubscriptionParams({
     required this.playerId,
@@ -28,6 +31,8 @@ class CreateSubscriptionParams {
     this.academyId,
     this.paidAmount,
     this.paymentMethod,
+    this.discountAmount,
+    this.discountReason,
   });
 }
 
@@ -51,6 +56,8 @@ class CreateSubscriptionUsecase
       academyId: params.academyId,
       paidAmount: params.paidAmount,
       paymentMethod: params.paymentMethod,
+      discountAmount: params.discountAmount,
+      discountReason: params.discountReason,
     );
   }
 }

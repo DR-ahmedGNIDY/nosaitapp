@@ -73,6 +73,8 @@ class PlayerSubscriptionsNotifier
     String? academyId,
     double? paidAmount,
     String? paymentMethod,
+    double? discountAmount,
+    String? discountReason,
   }) async {
     final result = await _createSubscriptionUsecase(
       CreateSubscriptionParams(
@@ -86,6 +88,8 @@ class PlayerSubscriptionsNotifier
         academyId: academyId,
         paidAmount: paidAmount,
         paymentMethod: paymentMethod,
+        discountAmount: discountAmount,
+        discountReason: discountReason,
       ),
     );
     return result.fold(

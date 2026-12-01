@@ -38,6 +38,10 @@ class ProfitLossEntity {
   /// تحصيلات الاشتراكات حسب طريقة الدفع.
   final Map<String, double> cashbox;
 
+  /// الخصومات الممنوحة في الفترة (معلومة فقط — ليست مصروفاً ولا تُطرح ثانيةً).
+  final double discountsTotal;
+  final int discountsCount;
+
   final String prevFrom;
   final String prevTo;
   final double prevRevenue;
@@ -66,6 +70,8 @@ class ProfitLossEntity {
     required this.netProfit,
     required this.margin,
     required this.cashbox,
+    this.discountsTotal = 0,
+    this.discountsCount = 0,
     required this.prevFrom,
     required this.prevTo,
     required this.prevRevenue,
@@ -113,6 +119,8 @@ class ProfitLossEntity {
       netProfit: n(json['netProfit']),
       margin: nn(json['margin']),
       cashbox: amounts(m(json, 'cashbox')),
+      discountsTotal: n(m(json, 'discountsGiven')['total']),
+      discountsCount: (m(json, 'discountsGiven')['count'] as num?)?.toInt() ?? 0,
       prevFrom: (prevPeriod['from'] ?? '').toString(),
       prevTo: (prevPeriod['to'] ?? '').toString(),
       prevRevenue: n(previous['revenueTotal']),

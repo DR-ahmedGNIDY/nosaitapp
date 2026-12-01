@@ -304,6 +304,14 @@ class _ProfitLossScreenState extends ConsumerState<ProfitLossScreen> {
             _red,
           ),
         ],
+        if (d.discountsTotal > 0) ...[
+          Gap(10.h),
+          _note(
+            Icons.discount_outlined,
+            'خصومات ممنوحة على الاشتراكات: ${cur(d.discountsTotal)} (${d.discountsCount} اشتراك) — معلومة فقط، الإيراد محسوب على المُحصَّل فعلاً.',
+            _amber,
+          ),
+        ],
         if (d.payrollPendingDue > 0) ...[
           Gap(10.h),
           _note(
