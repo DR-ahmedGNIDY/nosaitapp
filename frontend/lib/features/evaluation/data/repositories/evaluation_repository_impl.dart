@@ -96,6 +96,7 @@ class EvaluationRepositoryImpl implements EvaluationRepository {
     required double defense,
     required double commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     String? academyId,
     DateTime? evaluationDate,
   }) async {
@@ -108,6 +109,7 @@ class EvaluationRepositoryImpl implements EvaluationRepository {
         defense: defense,
         commitment: commitment,
         notes: notes,
+        scores: scores,
         academyId: academyId,
         evaluationDate: evaluationDate,
       );
@@ -136,6 +138,7 @@ class EvaluationRepositoryImpl implements EvaluationRepository {
     double? defense,
     double? commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     DateTime? evaluationDate,
   }) async {
     try {
@@ -147,6 +150,7 @@ class EvaluationRepositoryImpl implements EvaluationRepository {
         defense: defense,
         commitment: commitment,
         notes: notes,
+        scores: scores,
         evaluationDate: evaluationDate,
       );
       return Right(model.toEntity());

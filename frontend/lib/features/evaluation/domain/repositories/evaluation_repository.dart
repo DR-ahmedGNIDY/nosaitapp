@@ -30,6 +30,7 @@ abstract class EvaluationRepository {
     required double defense,
     required double commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     String? academyId,
     DateTime? evaluationDate,
   });
@@ -42,6 +43,7 @@ abstract class EvaluationRepository {
     double? defense,
     double? commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     DateTime? evaluationDate,
   });
 

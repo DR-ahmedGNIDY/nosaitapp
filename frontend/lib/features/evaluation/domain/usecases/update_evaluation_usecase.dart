@@ -12,6 +12,8 @@ class UpdateEvaluationParams {
   final double? defense;
   final double? commitment;
   final String? notes;
+  // درجات بنود الأكاديمية [{key, value}] (بدل الحقول الخمسة الثابتة).
+  final List<Map<String, dynamic>>? scores;
   final DateTime? evaluationDate;
 
   const UpdateEvaluationParams({
@@ -22,6 +24,7 @@ class UpdateEvaluationParams {
     this.defense,
     this.commitment,
     this.notes,
+    this.scores,
     this.evaluationDate,
   });
 }
@@ -43,6 +46,7 @@ class UpdateEvaluationUsecase
       defense: params.defense,
       commitment: params.commitment,
       notes: params.notes,
+      scores: params.scores,
       evaluationDate: params.evaluationDate,
     );
   }

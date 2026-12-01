@@ -306,18 +306,9 @@ class _EvaluationCard extends StatelessWidget {
               const Divider(height: 1, color: AppColors.grey100),
               Gap(8.h),
               // Score rows
-              _ScoreRow(
-                  label: AppStrings.fitnessScore, value: evaluation.fitness),
-              _ScoreRow(
-                  label: AppStrings.basicSkillsScore,
-                  value: evaluation.basicSkills),
-              _ScoreRow(
-                  label: AppStrings.attackScore, value: evaluation.attack),
-              _ScoreRow(
-                  label: AppStrings.defenseScore, value: evaluation.defense),
-              _ScoreRow(
-                  label: AppStrings.commitmentScore,
-                  value: evaluation.commitment),
+              // بنود التقييم باسمها وقت التقييم (مخصّصة لكل أكاديمية).
+              for (final s in evaluation.scores)
+                _ScoreRow(label: s.label, value: s.value),
               // Evaluator
               if (evaluation.evaluatorName != null &&
                   evaluation.evaluatorName!.isNotEmpty) ...[

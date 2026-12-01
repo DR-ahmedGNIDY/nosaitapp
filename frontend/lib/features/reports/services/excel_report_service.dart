@@ -8,6 +8,7 @@ import 'package:basketball_academy/features/subscription/domain/entities/subscri
 import 'package:basketball_academy/features/subscription/domain/usecases/get_revenue_summary_usecase.dart';
 import 'package:basketball_academy/features/subscription/domain/usecases/get_subscriptions_by_academy_usecase.dart';
 import 'package:basketball_academy/features/evaluation/domain/usecases/get_evaluations_by_academy_usecase.dart';
+import 'package:basketball_academy/features/evaluation/domain/entities/evaluation_entity.dart';
 import 'package:basketball_academy/features/expenses/domain/entities/expense_entity.dart';
 import 'package:basketball_academy/features/expenses/domain/repositories/expense_repository.dart';
 import 'package:excel/excel.dart';
@@ -337,14 +338,12 @@ class ExcelReportService {
     final sheet = excel['التقييمات${filter.scopeSuffix}'];
     excel.delete('Sheet1');
 
+    // أعمدة البنود ديناميكية (بنود كل أكاديمية مخصّصة).
+    final cols = evaluationColumns(evals.cast<EvaluationEntity>());
     _setHeaders(sheet, [
       'اسم اللاعب',
       'تاريخ التقييم',
-      'اللياقة',
-      'المهارات الأساسية',
-      'الهجوم',
-      'الدفاع',
-      'الالتزام',
+      for (final c in cols) c.label,
       'المتوسط',
       'التقدير',
     ]);
@@ -356,13 +355,11 @@ class ExcelReportService {
 
       _setCell(sheet, row, 0, e.playerLabel, style: style);
       _setCell(sheet, row, 1, _fmtDate(e.evaluationDate), style: style);
-      _setCell(sheet, row, 2, e.fitness, style: style);
-      _setCell(sheet, row, 3, e.basicSkills, style: style);
-      _setCell(sheet, row, 4, e.attack, style: style);
-      _setCell(sheet, row, 5, e.defense, style: style);
-      _setCell(sheet, row, 6, e.commitment, style: style);
-      _setCell(sheet, row, 7, e.average, style: style);
-      _setCell(sheet, row, 8, e.gradeLabel, style: style);
+      for (var c = 0; c < cols.length; c++) {
+        _setCell(sheet, row, 2 + c, scoreOf(e as EvaluationEntity, cols[c].key) ?? '—', style: style);
+      }
+      _setCell(sheet, row, 2 + cols.length, e.average, style: style);
+      _setCell(sheet, row, 3 + cols.length, e.gradeLabel, style: style);
     }
 
     final bytes = excel.save();

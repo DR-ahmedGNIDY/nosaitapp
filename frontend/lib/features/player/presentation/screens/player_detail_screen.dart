@@ -896,14 +896,9 @@ class _LatestEvaluationCard extends ConsumerWidget {
                 Gap(8.h),
                 const Divider(height: 1, color: AppColors.grey100),
                 Gap(8.h),
-                _scoreRow(context, AppStrings.fitnessScore, evaluation.fitness),
-                _scoreRow(context, AppStrings.basicSkillsScore,
-                    evaluation.basicSkills),
-                _scoreRow(context, AppStrings.attackScore, evaluation.attack),
-                _scoreRow(
-                    context, AppStrings.defenseScore, evaluation.defense),
-                _scoreRow(
-                    context, AppStrings.commitmentScore, evaluation.commitment),
+                // بنود التقييم باسمها وقت التقييم (مخصّصة لكل أكاديمية).
+                for (final s in evaluation.scores)
+                  _scoreRow(context, s.label, s.value),
                 Gap(8.h),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

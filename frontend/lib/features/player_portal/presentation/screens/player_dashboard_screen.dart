@@ -945,13 +945,20 @@ class PlayerDashboardScreen extends ConsumerWidget {
   // تفاصيل آخر تقييم: درجة كل عنصر من 10 + ملاحظات المدرب.
   Widget _evaluationDetails(Map e) {
     double v(String k) => (e[k] as num?)?.toDouble() ?? 0;
-    final items = <(String, double)>[
-      ('اللياقة', v('fitness')),
-      ('المهارات الأساسية', v('basicSkills')),
-      ('الهجوم', v('attack')),
-      ('الدفاع', v('defense')),
-      ('الالتزام', v('commitment')),
-    ];
+    // بنود التقييم باسمها (مخصّصة لكل أكاديمية)؛ سيرفر قديم ⇒ الخمسة الثابتة.
+    final scores = e['scores'];
+    final items = scores is List && scores.isNotEmpty
+        ? <(String, double)>[
+            for (final s in scores.whereType<Map>())
+              (s['label']?.toString() ?? '', (s['value'] as num?)?.toDouble() ?? 0),
+          ]
+        : <(String, double)>[
+            ('اللياقة', v('fitness')),
+            ('المهارات الأساسية', v('basicSkills')),
+            ('الهجوم', v('attack')),
+            ('الدفاع', v('defense')),
+            ('الالتزام', v('commitment')),
+          ];
     final notes = (e['notes'] as String?)?.trim() ?? '';
     final date = DateTime.tryParse(e['evaluationDate']?.toString() ?? '');
     return Column(

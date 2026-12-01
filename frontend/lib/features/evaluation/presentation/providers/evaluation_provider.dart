@@ -68,6 +68,7 @@ class PlayerEvaluationsNotifier
     required double defense,
     required double commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     String? academyId,
     DateTime? evaluationDate,
     String? playerId,
@@ -82,6 +83,7 @@ class PlayerEvaluationsNotifier
         defense: defense,
         commitment: commitment,
         notes: notes,
+        scores: scores,
         academyId: academyId,
         evaluationDate: evaluationDate,
       ),
@@ -104,6 +106,7 @@ class PlayerEvaluationsNotifier
     double? defense,
     double? commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     DateTime? evaluationDate,
   }) async {
     final result = await _updateEvaluationUsecase(
@@ -115,6 +118,7 @@ class PlayerEvaluationsNotifier
         defense: defense,
         commitment: commitment,
         notes: notes,
+        scores: scores,
         evaluationDate: evaluationDate,
       ),
     );

@@ -12,6 +12,8 @@ class CreateEvaluationParams {
   final double defense;
   final double commitment;
   final String? notes;
+  // درجات بنود الأكاديمية [{key, value}] (بدل الحقول الخمسة الثابتة).
+  final List<Map<String, dynamic>>? scores;
   final String? academyId;
   final DateTime? evaluationDate;
 
@@ -23,6 +25,7 @@ class CreateEvaluationParams {
     required this.defense,
     required this.commitment,
     this.notes,
+    this.scores,
     this.academyId,
     this.evaluationDate,
   });
@@ -45,6 +48,7 @@ class CreateEvaluationUsecase
       defense: params.defense,
       commitment: params.commitment,
       notes: params.notes,
+      scores: params.scores,
       academyId: params.academyId,
       evaluationDate: params.evaluationDate,
     );

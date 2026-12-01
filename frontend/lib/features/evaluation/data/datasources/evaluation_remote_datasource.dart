@@ -26,6 +26,7 @@ abstract class EvaluationRemoteDatasource {
     required double defense,
     required double commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     String? academyId,
     DateTime? evaluationDate,
   });
@@ -38,6 +39,7 @@ abstract class EvaluationRemoteDatasource {
     double? defense,
     double? commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     DateTime? evaluationDate,
   });
 
@@ -123,17 +125,22 @@ class EvaluationRemoteDatasourceImpl implements EvaluationRemoteDatasource {
     required double defense,
     required double commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     String? academyId,
     DateTime? evaluationDate,
   }) async {
     final data = <String, dynamic>{
       'playerId': playerId,
-      'fitness': fitness,
-      'basicSkills': basicSkills,
-      'attack': attack,
-      'defense': defense,
-      'commitment': commitment,
+      // بنود الأكاديمية المخصّصة ⇒ scores؛ وإلا الحقول الخمسة (سيرفر قديم).
+      if (scores == null) ...{
+        'fitness': fitness,
+        'basicSkills': basicSkills,
+        'attack': attack,
+        'defense': defense,
+        'commitment': commitment,
+      },
       if (notes != null) 'notes': notes,
+      if (scores != null) 'scores': scores,
       if (academyId != null) 'academyId': academyId,
       if (evaluationDate != null)
         'evaluationDate': evaluationDate.toIso8601String(),
@@ -152,6 +159,7 @@ class EvaluationRemoteDatasourceImpl implements EvaluationRemoteDatasource {
     double? defense,
     double? commitment,
     String? notes,
+    List<Map<String, dynamic>>? scores,
     DateTime? evaluationDate,
   }) async {
     final data = <String, dynamic>{
@@ -161,6 +169,7 @@ class EvaluationRemoteDatasourceImpl implements EvaluationRemoteDatasource {
       if (defense != null) 'defense': defense,
       if (commitment != null) 'commitment': commitment,
       if (notes != null) 'notes': notes,
+      if (scores != null) 'scores': scores,
       if (evaluationDate != null)
         'evaluationDate': evaluationDate.toIso8601String(),
     };

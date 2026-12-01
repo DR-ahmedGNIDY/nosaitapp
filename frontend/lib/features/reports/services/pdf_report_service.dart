@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:basketball_academy/core/di/injection_container.dart';
 import 'package:basketball_academy/features/evaluation/domain/usecases/get_evaluations_by_academy_usecase.dart';
+import 'package:basketball_academy/features/evaluation/domain/entities/evaluation_entity.dart';
 import 'package:basketball_academy/features/expenses/domain/entities/expense_entity.dart';
 import 'package:basketball_academy/features/expenses/domain/repositories/expense_repository.dart';
 import 'package:basketball_academy/features/player/domain/usecases/get_players_usecase.dart';
@@ -605,28 +606,20 @@ class PdfReportService {
 
     final pdf = pw.Document();
 
+    // أعمدة البنود ديناميكية (بنود كل أكاديمية مخصّصة). الجدول RTL ⇒ معكوسة.
+    final cols = evaluationColumns(evals.cast<EvaluationEntity>()).reversed.toList();
     final headers = [
       'التقدير',
       'المتوسط',
-      'الالتزام',
-      'الدفاع',
-      'الهجوم',
-      'المهارات',
-      'اللياقة',
+      for (final c in cols) c.label,
       'تاريخ التقييم',
       'اسم اللاعب',
     ];
 
     final columnWidths = <int, pw.TableColumnWidth>{
-      0: const pw.FlexColumnWidth(0.9),
-      1: const pw.FlexColumnWidth(0.9),
-      2: const pw.FlexColumnWidth(0.9),
-      3: const pw.FlexColumnWidth(0.9),
-      4: const pw.FlexColumnWidth(0.9),
-      5: const pw.FlexColumnWidth(0.9),
-      6: const pw.FlexColumnWidth(0.9),
-      7: const pw.FlexColumnWidth(1.2),
-      8: const pw.FlexColumnWidth(1.8),
+      for (var i = 0; i < headers.length - 2; i++) i: const pw.FlexColumnWidth(0.9),
+      headers.length - 2: const pw.FlexColumnWidth(1.2),
+      headers.length - 1: const pw.FlexColumnWidth(1.8),
     };
 
     pdf.addPage(
@@ -652,7 +645,7 @@ class PdfReportService {
                 pw.TableRow(
                   children: List.generate(
                     headers.length,
-                    (i) => i == 4 ? _cell('لا توجد بيانات') : _cell(''),
+                    (i) => i == headers.length ~/ 2 ? _cell('لا توجد بيانات') : _cell(''),
                   ),
                 )
               else
@@ -666,11 +659,8 @@ class PdfReportService {
                     children: [
                       _cell(e.gradeLabel),
                       _cell(e.average.toStringAsFixed(1)),
-                      _cell(e.commitment.toStringAsFixed(1)),
-                      _cell(e.defense.toStringAsFixed(1)),
-                      _cell(e.attack.toStringAsFixed(1)),
-                      _cell(e.basicSkills.toStringAsFixed(1)),
-                      _cell(e.fitness.toStringAsFixed(1)),
+                      for (final c in cols)
+                        _cell(scoreOf(e as EvaluationEntity, c.key)?.toStringAsFixed(1) ?? '—'),
                       _cell(_fmtDate(e.evaluationDate)),
                       _cell(e.playerLabel, bold: true),
                     ],

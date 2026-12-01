@@ -1,9 +1,11 @@
+import 'package:basketball_academy/core/constants/app_strings.dart';
 import 'package:basketball_academy/features/evaluation/domain/entities/evaluation_entity.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'evaluation_model.g.dart';
 
 @JsonSerializable()
+// ignore: must_be_immutable
 class EvaluationModel {
   @JsonKey(name: '_id')
   final String id;
@@ -27,7 +29,7 @@ class EvaluationModel {
   @JsonKey(name: 'updated_at')
   final DateTime? updatedAt;
 
-  const EvaluationModel({
+  EvaluationModel({
     required this.id,
     required this.academyId,
     required this.playerId,
@@ -51,12 +53,38 @@ class EvaluationModel {
       ? ((evaluatorRaw as Map)['_id']?.toString() ?? '')
       : (evaluatorRaw?.toString() ?? '');
 
+  /// بنود التقييم من الخادم؛ لو مش موجودة (سيرفر قديم) نبنيها من الحقول الخمسة.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  List<EvaluationScore> scores = const [];
+
+  static List<EvaluationScore> parseScores(Map<String, dynamic> json) {
+    final raw = json['scores'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((m) => EvaluationScore(
+            key: m['key']?.toString() ?? '',
+            label: m['label']?.toString() ?? '',
+            value: (m['value'] as num?)?.toDouble() ?? 0,
+          )).toList();
+    }
+    const legacy = [
+      ('fitness', AppStrings.fitnessScore),
+      ('basicSkills', AppStrings.basicSkillsScore),
+      ('attack', AppStrings.attackScore),
+      ('defense', AppStrings.defenseScore),
+      ('commitment', AppStrings.commitmentScore),
+    ];
+    return [
+      for (final (k, label) in legacy)
+        if (json[k] is num) EvaluationScore(key: k, label: label, value: (json[k] as num).toDouble()),
+    ];
+  }
+
   String? get evaluatorName => evaluatorRaw is Map
       ? (evaluatorRaw as Map)['name']?.toString()
       : null;
 
   factory EvaluationModel.fromJson(Map<String, dynamic> json) =>
-      _$EvaluationModelFromJson(json);
+      _$EvaluationModelFromJson(json)..scores = parseScores(json);
 
   Map<String, dynamic> toJson() => _$EvaluationModelToJson(this);
 
@@ -76,6 +104,7 @@ class EvaluationModel {
         commitment: commitment,
         average: average,
         notes: notes,
+        scores: scores,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );

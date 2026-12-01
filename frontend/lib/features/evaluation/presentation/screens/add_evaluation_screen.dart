@@ -1,6 +1,8 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/core/constants/app_strings.dart';
+import 'package:basketball_academy/features/auth/presentation/providers/auth_provider.dart';
 import 'package:basketball_academy/features/evaluation/presentation/providers/evaluation_provider.dart';
+import 'package:basketball_academy/features/evaluation/presentation/screens/evaluation_criteria_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -27,11 +29,12 @@ class AddEvaluationScreen extends ConsumerStatefulWidget {
 class _AddEvaluationScreenState extends ConsumerState<AddEvaluationScreen> {
   final _notesController = TextEditingController();
   DateTime _evaluationDate = DateTime.now();
-  double _fitness = 5;
-  double _basicSkills = 5;
-  double _attack = 5;
-  double _defense = 5;
-  double _commitment = 5;
+  // درجات بنود الأكاديمية (المخصّصة أو الخمسة الافتراضية) — الافتراضي 5.
+  final Map<String, double> _values = {};
+  List<EvaluationCriterion> _criteria = kDefaultCriteria;
+  bool _supported = false;
+
+  double _v(String key) => _values[key] ?? 5;
   bool _isLoading = false;
 
   @override
@@ -40,8 +43,9 @@ class _AddEvaluationScreenState extends ConsumerState<AddEvaluationScreen> {
     super.dispose();
   }
 
-  double get _average =>
-      (_fitness + _basicSkills + _attack + _defense + _commitment) / 5;
+  double get _average => _criteria.isEmpty
+      ? 0
+      : _criteria.map((c) => _v(c.key!)).reduce((a, b) => a + b) / _criteria.length;
 
   String get _gradeLabel {
     if (_average >= 8) return 'ممتاز';
@@ -80,11 +84,15 @@ class _AddEvaluationScreenState extends ConsumerState<AddEvaluationScreen> {
         .read(playerEvaluationsProvider.notifier)
         .createEvaluation(
           playerId: widget.playerId,
-          fitness: _fitness,
-          basicSkills: _basicSkills,
-          attack: _attack,
-          defense: _defense,
-          commitment: _commitment,
+          fitness: _v('fitness'),
+          basicSkills: _v('basicSkills'),
+          attack: _v('attack'),
+          defense: _v('defense'),
+          commitment: _v('commitment'),
+          // الخادم الجديد: درجات البنود المخصّصة؛ القديم: الحقول الخمسة.
+          scores: _supported
+              ? [for (final c in _criteria) {'key': c.key, 'value': _v(c.key!)}]
+              : null,
           notes: _notesController.text.trim().isEmpty
               ? null
               : _notesController.text.trim(),
@@ -118,12 +126,28 @@ class _AddEvaluationScreenState extends ConsumerState<AddEvaluationScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dateFormat = DateFormat('dd/MM/yyyy', 'ar');
+    ref.watch(evaluationCriteriaProvider(widget.academyId)).whenData((s) {
+      _criteria = s.criteria;
+      _supported = s.supported;
+    });
+    final user = ref.watch(authStateProvider).valueOrNull?.user;
+    final canEditCriteria = user != null && (user.isSuperAdmin || user.isAcademyAdmin);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(AppStrings.addEvaluation),
         centerTitle: true,
+        actions: [
+          if (canEditCriteria)
+            IconButton(
+              icon: const Icon(Icons.tune),
+              tooltip: 'بنود التقييم',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => EvaluationCriteriaScreen(academyId: widget.academyId),
+              )),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(20.r),
@@ -233,31 +257,12 @@ class _AddEvaluationScreenState extends ConsumerState<AddEvaluationScreen> {
                       ),
                     ),
                     Gap(12.h),
-                    _SliderRow(
-                      label: AppStrings.fitnessScore,
-                      value: _fitness,
-                      onChanged: (v) => setState(() => _fitness = v),
-                    ),
-                    _SliderRow(
-                      label: AppStrings.basicSkillsScore,
-                      value: _basicSkills,
-                      onChanged: (v) => setState(() => _basicSkills = v),
-                    ),
-                    _SliderRow(
-                      label: AppStrings.attackScore,
-                      value: _attack,
-                      onChanged: (v) => setState(() => _attack = v),
-                    ),
-                    _SliderRow(
-                      label: AppStrings.defenseScore,
-                      value: _defense,
-                      onChanged: (v) => setState(() => _defense = v),
-                    ),
-                    _SliderRow(
-                      label: AppStrings.commitmentScore,
-                      value: _commitment,
-                      onChanged: (v) => setState(() => _commitment = v),
-                    ),
+                    for (final c in _criteria)
+                      _SliderRow(
+                        label: c.label,
+                        value: _v(c.key!),
+                        onChanged: (v) => setState(() => _values[c.key!] = v),
+                      ),
                   ],
                 ),
               ),
