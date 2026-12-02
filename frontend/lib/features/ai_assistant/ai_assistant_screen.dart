@@ -1,14 +1,17 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/core/router/app_router.dart';
+import 'package:basketball_academy/features/ai_assistant/ai_action_card.dart';
 import 'package:basketball_academy/features/ai_assistant/ai_assistant_data.dart';
 import 'package:basketball_academy/features/ai_assistant/ai_reply_text.dart';
+import 'package:basketball_academy/features/subscription/presentation/providers/subscription_provider.dart';
+import 'package:basketball_academy/features/subscription/presentation/widgets/receipt_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 
-/// المساعد الذكي لمدير الأكاديمية (المرحلة 1: أسئلة وقراءة فقط).
+/// المساعد الذكي لمدير الأكاديمية: أسئلة + أوامر بكروت تأكيد.
 /// ميزة مدفوعة بحد رسائل يومي — متاحة على نسخة الويب فقط حالياً.
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({super.key});
@@ -117,6 +120,41 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     }
     _focus.requestFocus();
   }
+
+  void _putAction(AiAction a) => setState(() {
+        _messages = [
+          for (final m in _messages)
+            m.actions.any((x) => x.id == a.id)
+                ? m.copyWith(actions: [for (final x in m.actions) x.id == a.id ? a : x])
+                : m,
+        ];
+      });
+
+  Future<void> _runAction(Future<AiAction> Function() job) async {
+    try {
+      final a = await job();
+      if (!mounted) return;
+      _putAction(a);
+      // نفس سلوك شاشة الاشتراكات: الإيصال يفتح بعد تسجيل الدفعة.
+      if (a.status == 'confirmed' && a.type == 'payment') _showReceipt(a);
+    } catch (e) {
+      if (!mounted) return;
+      _snack(_err(e), error: true);
+      // الحالة الحقيقية من السيرفر (انتهى/اتنفّذ من مكان تاني/انقطع الاتصال بعد التنفيذ).
+      try {
+        final fresh = await AiAssistantApi.conversation();
+        if (mounted) setState(() => _messages = fresh);
+      } catch (_) {}
+    }
+  }
+
+  void _showReceipt(AiAction a) => showReceiptSheet(
+        context,
+        load: () => fetchPaymentReceipt(
+          subscriptionId: a.result['subscriptionId'].toString(),
+          paymentId: a.result['paymentId'].toString(),
+        ),
+      );
 
   Future<void> _newChat() async {
     if (_messages.isEmpty) return;
@@ -240,7 +278,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     itemBuilder: (_, i) {
                       if (_sending && i == 0) return const _TypingBubble();
                       final m = _messages[_messages.length - 1 - (i - (_sending ? 1 : 0))];
-                      return _Bubble(message: m, onReport: m.isUser || m.reported ? null : () => _report(m));
+                      return _Bubble(
+                        message: m,
+                        onReport: m.isUser || m.reported ? null : () => _report(m),
+                        cards: [
+                          for (final a in m.actions)
+                            AiActionCard(
+                              key: ValueKey(a.id),
+                              action: a,
+                              onConfirm: (v) => _runAction(() => AiAssistantApi.confirmAction(a.id, v)),
+                              onCancel: () => _runAction(() => AiAssistantApi.cancelAction(a.id)),
+                              onReceipt: a.status == 'confirmed' && a.type == 'payment' ? () => _showReceipt(a) : null,
+                            ),
+                        ],
+                      );
                     },
                   ),
                 ),
@@ -297,7 +348,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w800)),
         Gap(6.h),
         Text(
-          'اسألني عن اللاعبين والاشتراكات والمديونيات والحضور والإيرادات والماتشات.',
+          'اسألني عن اللاعبين والاشتراكات والمديونيات والحضور والإيرادات والماتشات، أو اطلب مني: «أحمد دفع 200 من الباقي» أو «حضّر يوسف النهارده» وهجهّزلك كارت تأكّده.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13.sp, color: AppColors.grey600),
         ),
@@ -411,7 +462,8 @@ class _AssistantAvatar extends StatelessWidget {
 class _Bubble extends StatelessWidget {
   final AiMessage message;
   final VoidCallback? onReport;
-  const _Bubble({required this.message, this.onReport});
+  final List<Widget> cards;
+  const _Bubble({required this.message, this.onReport, this.cards = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -487,6 +539,7 @@ class _Bubble extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AiReplyText(text: message.content, fontSize: _kReplyFont),
+                  ...cards,
                   const SizedBox(height: 2),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
