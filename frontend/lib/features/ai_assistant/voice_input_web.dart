@@ -18,7 +18,9 @@ class VoiceInput {
 
   static bool get supported => _ctor != null;
 
-  /// Chrome على أندرويد يكرّر النص مع continuous، فنتركه لجملة واحدة هناك.
+  /// خدمة الصوت في التليفون قد تكون مشغولة لحظة بعد فشل المحاولة الأولى.
+  static const _retryDelay = Duration(milliseconds: 500);
+
   static bool get _isAndroid {
     final nav = globalContext.getProperty<JSObject?>('navigator'.toJS);
     final ua = nav?.getProperty<JSString?>('userAgent'.toJS)?.toDart ?? '';
@@ -27,6 +29,8 @@ class VoiceInput {
 
   JSObject? _rec;
   Timer? _watchdog;
+  Timer? _retry;
+  void Function()? _cancelRetry;
   bool _stopped = false;
 
   /// [onText] النص كاملاً حتى الآن، [onEnd] مرة واحدة عند التوقف
@@ -37,12 +41,13 @@ class VoiceInput {
   }) {
     if (_rec != null) return false;
     _stopped = false;
-    return _listen(onText, onEnd, canRetry: true);
+    return _listen(onText, onEnd, lang: 'ar-EG', canRetry: true);
   }
 
   bool _listen(
     void Function(String text) onText,
     void Function(String? error) onEnd, {
+    required String lang,
     required bool canRetry,
   }) {
     final ctor = _ctor;
@@ -59,9 +64,9 @@ class VoiceInput {
       onEnd(error);
     }
 
-    rec['lang'] = 'ar-EG'.toJS;
+    rec['lang'] = lang.toJS;
     rec['interimResults'] = true.toJS;
-    rec['continuous'] = (!_isAndroid).toJS;
+    rec['continuous'] = true.toJS;
     rec['onstart'] = ((JSAny? _) {
       if (identical(_rec, rec)) _watchdog?.cancel();
     }).toJS;
@@ -72,12 +77,12 @@ class VoiceInput {
       if (!identical(_rec, rec)) return;
       final results = event['results']! as JSObject;
       final n = (results['length']! as JSNumber).toDartInt;
-      final text = StringBuffer();
+      final parts = <String>[];
       for (var i = 0; i < n; i++) {
         final best = (results.getProperty<JSObject>(i.toJS)).getProperty<JSObject>(0.toJS);
-        text.write((best['transcript']! as JSString).toDart);
+        parts.add((best['transcript']! as JSString).toDart);
       }
-      final value = text.toString().trim();
+      final value = (_isAndroid ? _mergeRepeated(parts) : parts.join()).trim();
       if (value.isEmpty) return;
       gotText = true;
       onText(value);
@@ -89,11 +94,22 @@ class VoiceInput {
       if (!identical(_rec, rec)) return;
       final silent = code.isEmpty || code == 'aborted';
       if (gotText && (silent || code == 'no-speech')) return finish(null);
-      if (silent && !_stopped && canRetry) {
+      // أوقفه المستخدم قبل ما يتكلم: ليس عيباً في الجهاز.
+      void fail() =>
+          finish(_message(_stopped && silent ? 'no-speech' : code, heardSound));
+      if ((silent || code == 'language-not-supported') && !_stopped && canRetry) {
         _watchdog?.cancel();
-        if (_listen(onText, onEnd, canRetry: false)) return;
+        _cancelRetry = fail;
+        // العربية العامة قد تكون متاحة حين لا تتوفر اللهجة المصرية.
+        _retry = Timer(_retryDelay, () {
+          _cancelRetry = null;
+          if (!_listen(onText, onEnd, lang: _isAndroid || !silent ? 'ar' : lang, canRetry: false)) {
+            fail();
+          }
+        });
+        return;
       }
-      finish(_message(code, heardSound));
+      fail();
     }).toJS;
 
     _watchdog?.cancel();
@@ -113,6 +129,27 @@ class VoiceInput {
     }
   }
 
+  /// Chrome على أندرويد يعيد النص المتراكم كنتيجة جديدة مع continuous:
+  /// "سجل" ثم "سجل اشتراك" — نأخذ الأطول بدل جمعهما.
+  static String _mergeRepeated(List<String> parts) {
+    final out = <String>[];
+    for (final raw in parts) {
+      final t = raw.trim();
+      if (t.isEmpty) continue;
+      if (out.isNotEmpty) {
+        if (t.startsWith(out.join(' '))) {
+          out.clear();
+        } else if (t.startsWith(out.last)) {
+          out.removeLast();
+        } else if (out.last.startsWith(t)) {
+          continue;
+        }
+      }
+      out.add(t);
+    }
+    return out.join(' ');
+  }
+
   /// الكود بين القوسين للتشخيص عند إرسال صورة الشاشة.
   static String _message(String code, bool heardSound) {
     final text = switch (code) {
@@ -121,6 +158,9 @@ class VoiceInput {
         'المايك مقفول للموقع — اسمح بيه من علامة القفل جنب عنوان الصفحة',
       'audio-capture' => 'مفيش مايك متوصل بالجهاز',
       'network' => 'خدمة التعرّف على الصوت مش متاحة دلوقتي — اكتب رسالتك',
+      '' || 'aborted' when _isAndroid =>
+        'خدمة الصوت في التليفون قفلت التسجيل — حدّث تطبيق Google واسمح له بالمايك، '
+            'أو استخدم مايك الكيبورد',
       '' || 'aborted' => heardSound
           ? 'وصلني صوت بس متحوّلش لكلام — جرّب تاني أو جرّب Google Chrome'
           : 'التسجيل وقف من غير ما يوصل صوت — راجع المايك المختار في المتصفح',
@@ -132,6 +172,13 @@ class VoiceInput {
   /// ينهي التسجيل ويحتفظ بما قيل.
   void stop() {
     _stopped = true;
+    final cancelRetry = _cancelRetry;
+    if (cancelRetry != null) {
+      _retry?.cancel();
+      _cancelRetry = null;
+      cancelRetry();
+      return;
+    }
     _rec?.callMethod<JSAny?>('stop'.toJS);
   }
 
@@ -139,6 +186,8 @@ class VoiceInput {
     final rec = _rec;
     _rec = null; // يتجاهل أي حدث لاحق
     _watchdog?.cancel();
+    _retry?.cancel();
+    _cancelRetry = null;
     rec?.callMethod<JSAny?>('abort'.toJS);
   }
 }
