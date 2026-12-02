@@ -3,6 +3,7 @@ import 'package:basketball_academy/core/router/app_router.dart';
 import 'package:basketball_academy/features/ai_assistant/ai_action_card.dart';
 import 'package:basketball_academy/features/ai_assistant/ai_assistant_data.dart';
 import 'package:basketball_academy/features/ai_assistant/ai_reply_text.dart';
+import 'package:basketball_academy/features/ai_assistant/voice_input.dart';
 import 'package:basketball_academy/features/subscription/presentation/providers/subscription_provider.dart';
 import 'package:basketball_academy/features/subscription/presentation/widgets/receipt_sheet.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _focus = FocusNode();
+  final _voice = VoiceInput();
+  bool _listening = false;
 
   AiStatus? _status;
   List<AiMessage> _messages = [];
@@ -48,6 +51,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   @override
   void dispose() {
+    _voice.dispose();
     _input.dispose();
     _scroll.dispose();
     _focus.dispose();
@@ -85,6 +89,37 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       content: Text(text),
       backgroundColor: error ? AppColors.error : AppColors.success,
     ));
+  }
+
+  /// المايك: الكلام يتكتب في الخانة (بعد أي نص مكتوب) ولا يُرسل تلقائياً.
+  void _toggleVoice() {
+    if (_listening) {
+      _voice.stop();
+      return;
+    }
+    final before = _input.text.trim();
+    final started = _voice.start(
+      onText: (t) {
+        if (!mounted) return;
+        final text = before.isEmpty ? t : '$before $t';
+        final value = text.length > 1000 ? text.substring(0, 1000) : text;
+        _input.value = TextEditingValue(
+          text: value,
+          selection: TextSelection.collapsed(offset: value.length),
+        );
+      },
+      onEnd: (error) {
+        if (!mounted) return;
+        setState(() => _listening = false);
+        if (error != null) _snack(error, error: true);
+        _focus.requestFocus();
+      },
+    );
+    if (started) {
+      setState(() => _listening = true);
+    } else {
+      _snack('تعذّر تشغيل المايك', error: true);
+    }
   }
 
   Future<void> _send([String? preset]) async {
@@ -392,9 +427,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 maxLines: 4,
                 maxLength: 1000,
                 textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
+                onSubmitted: (_) => _listening ? null : _send(),
                 decoration: InputDecoration(
-                  hintText: out ? 'خلّصت رسائل النهارده — يتجدد الحد بكره' : 'اكتب سؤالك…',
+                  hintText: out
+                      ? 'خلّصت رسائل النهارده — يتجدد الحد بكره'
+                      : (_listening ? 'بسمعك… اتكلم' : 'اكتب سؤالك…'),
                   counterText: '',
                   isDense: true,
                   filled: true,
@@ -407,10 +444,23 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 ),
               ),
             ),
+            if (VoiceInput.supported) ...[
+              Gap(6.w),
+              IconButton.filledTonal(
+                tooltip: _listening ? 'إيقاف' : 'اتكلم بدل ما تكتب',
+                onPressed: _sending || out ? null : _toggleVoice,
+                style: _listening
+                    ? IconButton.styleFrom(
+                        backgroundColor: AppColors.error, foregroundColor: AppColors.white)
+                    : null,
+                icon: Icon(_listening ? Icons.stop_rounded : Icons.mic_none_rounded),
+              ),
+            ],
             Gap(6.w),
             IconButton.filled(
               tooltip: 'إرسال',
-              onPressed: _sending || out ? null : _send,
+              // أثناء التسجيل: أوقف المايك وراجع النص أولاً.
+              onPressed: _sending || out || _listening ? null : _send,
               icon: _sending
                   ? SizedBox(
                       width: 18.r,
