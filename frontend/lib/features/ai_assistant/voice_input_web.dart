@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 /// التعرّف على الكلام في المتصفح (Chrome / Edge / Safari الحديث).
 /// يكتب النص فقط — الإرسال بيد المستخدم بعد المراجعة.
 class VoiceInput {
+  /// يشمل وقت انتظار المستخدم لنافذة إذن المايك.
+  static const _startTimeout = Duration(seconds: 20);
+
   static JSFunction? get _ctor {
     for (final name in const ['SpeechRecognition', 'webkitSpeechRecognition']) {
       final c = globalContext.getProperty<JSAny?>(name.toJS);
@@ -14,22 +18,56 @@ class VoiceInput {
 
   static bool get supported => _ctor != null;
 
-  JSObject? _rec;
+  /// Chrome على أندرويد يكرّر النص مع continuous، فنتركه لجملة واحدة هناك.
+  static bool get _isAndroid {
+    final nav = globalContext.getProperty<JSObject?>('navigator'.toJS);
+    final ua = nav?.getProperty<JSString?>('userAgent'.toJS)?.toDart ?? '';
+    return ua.contains('Android');
+  }
 
-  /// [onText] النص كاملاً حتى الآن، [onEnd] مرة واحدة عند التوقف (null = بلا خطأ).
+  JSObject? _rec;
+  Timer? _watchdog;
+  bool _stopped = false;
+
+  /// [onText] النص كاملاً حتى الآن، [onEnd] مرة واحدة عند التوقف
+  /// (null = انتهى بنص، غير ذلك رسالة توضّح السبب).
   bool start({
     required void Function(String text) onText,
     required void Function(String? error) onEnd,
   }) {
+    if (_rec != null) return false;
+    _stopped = false;
+    return _listen(onText, onEnd, canRetry: true);
+  }
+
+  bool _listen(
+    void Function(String text) onText,
+    void Function(String? error) onEnd, {
+    required bool canRetry,
+  }) {
     final ctor = _ctor;
-    if (ctor == null || _rec != null) return false;
+    if (ctor == null) return false;
     final rec = ctor.callAsConstructor<JSObject>();
     _rec = rec;
-    String? error;
+    var code = '';
+    var gotText = false;
+    var heardSound = false;
+
+    void finish(String? error) {
+      _watchdog?.cancel();
+      _rec = null;
+      onEnd(error);
+    }
 
     rec['lang'] = 'ar-EG'.toJS;
     rec['interimResults'] = true.toJS;
-    rec['continuous'] = false.toJS;
+    rec['continuous'] = (!_isAndroid).toJS;
+    rec['onstart'] = ((JSAny? _) {
+      if (identical(_rec, rec)) _watchdog?.cancel();
+    }).toJS;
+    rec['onsoundstart'] = ((JSAny? _) {
+      heardSound = true;
+    }).toJS;
     rec['onresult'] = ((JSObject event) {
       if (!identical(_rec, rec)) return;
       final results = event['results']! as JSObject;
@@ -39,42 +77,68 @@ class VoiceInput {
         final best = (results.getProperty<JSObject>(i.toJS)).getProperty<JSObject>(0.toJS);
         text.write((best['transcript']! as JSString).toDart);
       }
-      onText(text.toString().trim());
+      final value = text.toString().trim();
+      if (value.isEmpty) return;
+      gotText = true;
+      onText(value);
     }).toJS;
     rec['onerror'] = ((JSObject event) {
-      error = _message((event['error'] as JSString?)?.toDart ?? '');
+      code = (event['error'] as JSString?)?.toDart ?? 'unknown';
     }).toJS;
     rec['onend'] = ((JSAny? _) {
       if (!identical(_rec, rec)) return;
-      _rec = null;
-      onEnd(error);
+      final silent = code.isEmpty || code == 'aborted';
+      if (gotText && (silent || code == 'no-speech')) return finish(null);
+      if (silent && !_stopped && canRetry) {
+        _watchdog?.cancel();
+        if (_listen(onText, onEnd, canRetry: false)) return;
+      }
+      finish(_message(code, heardSound));
     }).toJS;
+
+    _watchdog?.cancel();
+    _watchdog = Timer(_startTimeout, () {
+      if (!identical(_rec, rec)) return;
+      finish('المتصفح مردّش على المايك — اسمح بالمايك أو جرّب Google Chrome (timeout)');
+      rec.callMethod<JSAny?>('abort'.toJS);
+    });
 
     try {
       rec.callMethod<JSAny?>('start'.toJS);
       return true;
     } catch (_) {
+      _watchdog?.cancel();
       _rec = null;
       return false;
     }
   }
 
-  static String? _message(String code) => switch (code) {
-        'aborted' => null,
-        'no-speech' => 'مسمعتش حاجة — جرّب تاني',
-        'not-allowed' || 'service-not-allowed' =>
-          'المايك مقفول للموقع — اسمح بيه من علامة القفل جنب عنوان الصفحة',
-        'audio-capture' => 'مفيش مايك متوصل بالجهاز',
-        'network' => 'خدمة التعرّف على الصوت مش متاحة دلوقتي — اكتب رسالتك',
-        _ => 'الصوت مش شغال على المتصفح ده — جرّب Chrome',
-      };
+  /// الكود بين القوسين للتشخيص عند إرسال صورة الشاشة.
+  static String _message(String code, bool heardSound) {
+    final text = switch (code) {
+      'no-speech' => 'مسمعتش حاجة — جرّب تاني',
+      'not-allowed' || 'service-not-allowed' =>
+        'المايك مقفول للموقع — اسمح بيه من علامة القفل جنب عنوان الصفحة',
+      'audio-capture' => 'مفيش مايك متوصل بالجهاز',
+      'network' => 'خدمة التعرّف على الصوت مش متاحة دلوقتي — اكتب رسالتك',
+      '' || 'aborted' => heardSound
+          ? 'وصلني صوت بس متحوّلش لكلام — جرّب تاني أو جرّب Google Chrome'
+          : 'التسجيل وقف من غير ما يوصل صوت — راجع المايك المختار في المتصفح',
+      _ => 'الصوت مش شغال على المتصفح ده — جرّب Chrome',
+    };
+    return '$text (${code.isEmpty ? 'ended' : code})';
+  }
 
   /// ينهي التسجيل ويحتفظ بما قيل.
-  void stop() => _rec?.callMethod<JSAny?>('stop'.toJS);
+  void stop() {
+    _stopped = true;
+    _rec?.callMethod<JSAny?>('stop'.toJS);
+  }
 
   void dispose() {
     final rec = _rec;
     _rec = null; // يتجاهل أي حدث لاحق
+    _watchdog?.cancel();
     rec?.callMethod<JSAny?>('abort'.toJS);
   }
 }

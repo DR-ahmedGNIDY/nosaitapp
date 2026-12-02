@@ -431,7 +431,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 decoration: InputDecoration(
                   hintText: out
                       ? 'خلّصت رسائل النهارده — يتجدد الحد بكره'
-                      : (_listening ? 'بسمعك… اتكلم' : 'اكتب سؤالك…'),
+                      : (_listening ? 'بسمعك… اتكلم، واضغط المربع لما تخلص' : 'اكتب سؤالك…'),
                   counterText: '',
                   isDense: true,
                   filled: true,
