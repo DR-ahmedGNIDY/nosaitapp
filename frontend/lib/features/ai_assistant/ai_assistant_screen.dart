@@ -171,7 +171,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       if (!mounted) return;
       _putAction(a);
       // نفس سلوك شاشة الاشتراكات: الإيصال يفتح بعد تسجيل الدفعة.
-      if (a.status == 'confirmed' && a.type == 'payment') _showReceipt(a);
+      if (a.hasReceipt) _showReceipt(a);
     } catch (e) {
       if (!mounted) return;
       _snack(_err(e), error: true);
@@ -323,7 +323,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               action: a,
                               onConfirm: (v) => _runAction(() => AiAssistantApi.confirmAction(a.id, v)),
                               onCancel: () => _runAction(() => AiAssistantApi.cancelAction(a.id)),
-                              onReceipt: a.status == 'confirmed' && a.type == 'payment' ? () => _showReceipt(a) : null,
+                              onReceipt: a.hasReceipt ? () => _showReceipt(a) : null,
                             ),
                         ],
                       );
@@ -383,7 +383,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w800)),
         Gap(6.h),
         Text(
-          'اسألني عن اللاعبين والاشتراكات والمديونيات والحضور والإيرادات والماتشات، أو اطلب مني: «أحمد دفع 200 من الباقي» أو «حضّر يوسف النهارده» وهجهّزلك كارت تأكّده.',
+          'اسألني عن اللاعبين والاشتراكات والمديونيات والحضور والإيرادات والماتشات، أو اطلب مني: «جدّد لأحمد شهر بخصم 50» أو «أحمد دفع 200 من الباقي» أو «حضّر يوسف النهارده» وهجهّزلك كارت تأكّده.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13.sp, color: AppColors.grey600),
         ),

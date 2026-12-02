@@ -76,6 +76,30 @@ void main() {
     expect(find.text('اختار نوع الحضور'), findsOneWidget);
   });
 
+  testWidgets('subscription card: live net, empty paid = full, dates sent', (t) async {
+    final confirmed = await _pump(
+      t,
+      AiAction.fromJson({
+        '_id': 'a3', 'type': 'subscription', 'title': 'تجديد اشتراك', 'status': 'pending',
+        'fields': [
+          {'key': 'price', 'label': 'السعر', 'kind': 'number', 'value': 500, 'min': 0.01, 'max': 1000000},
+          {'key': 'discount', 'label': 'الخصم', 'kind': 'number', 'value': 0, 'min': 0, 'max': 1000000},
+          {'key': 'paid', 'label': 'المدفوع', 'kind': 'number', 'value': null, 'min': 0, 'max': 1000000, 'optional': true},
+          {'key': 'startDate', 'label': 'من', 'kind': 'date', 'value': '2026-12-02'},
+        ],
+      }),
+    );
+    expect(find.text('المطلوب بعد الخصم: 500'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField).at(1), '50');
+    await t.pump();
+    expect(find.text('المطلوب بعد الخصم: 450'), findsOneWidget);
+    await t.tap(find.text('تأكيد'));
+    await t.pumpAndSettle();
+    expect(confirmed, [
+      {'price': 500.0, 'discount': 50.0, 'paid': null, 'startDate': '2026-12-02'},
+    ]);
+  });
+
   testWidgets('finished cards have no buttons', (t) async {
     for (final s in ['confirmed', 'cancelled', 'failed', 'expired', 'executing']) {
       await _pump(t, _payment(status: s));

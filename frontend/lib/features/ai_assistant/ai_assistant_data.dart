@@ -50,6 +50,9 @@ class AiActionField {
   final Object? value;
   final double? min;
   final double? max;
+
+  /// رقم يجوز تركه فارغاً (مثل المدفوع = كامل).
+  final bool optional;
   final List<({String value, String label})> options;
 
   const AiActionField({
@@ -59,10 +62,12 @@ class AiActionField {
     this.value,
     this.min,
     this.max,
+    this.optional = false,
     this.options = const [],
   });
 
   bool get isNumber => kind == 'number';
+  bool get isDate => kind == 'date';
 
   static String number(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
@@ -82,6 +87,7 @@ class AiActionField {
         value: j['value'],
         min: (j['min'] as num?)?.toDouble(),
         max: (j['max'] as num?)?.toDouble(),
+        optional: j['optional'] == true,
         options: [
           for (final o in (j['options'] as List? ?? const []).whereType<Map>())
             (value: o['value'].toString(), label: o['label'].toString()),
@@ -92,7 +98,7 @@ class AiActionField {
 /// كارت تأكيد: أمر مُقترح لا يُنفَّذ إلا بضغطة المدير (صالح 10 دقائق ولمرة واحدة).
 class AiAction {
   final String id;
-  final String type; // payment | attendance
+  final String type; // payment | attendance | subscription
   final String title;
   final List<({String label, String value})> lines;
   final List<AiActionField> fields;
@@ -114,6 +120,9 @@ class AiAction {
   });
 
   bool get isPending => status == 'pending';
+
+  /// اتسجلت دفعة ⇒ لها إيصال.
+  bool get hasReceipt => status == 'confirmed' && result['paymentId'] != null;
 
   factory AiAction.fromJson(Map<String, dynamic> j) => AiAction(
         id: (j['_id'] ?? '').toString(),

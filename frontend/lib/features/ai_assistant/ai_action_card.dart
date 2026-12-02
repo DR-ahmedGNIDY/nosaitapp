@@ -34,7 +34,7 @@ class _AiActionCardState extends State<AiActionCard> {
     super.initState();
     for (final f in widget.action.fields) {
       if (f.isNumber) {
-        _text[f.key] = TextEditingController(text: f.displayValue);
+        _text[f.key] = TextEditingController(text: f.displayValue)..addListener(_changed);
       } else {
         _selected[f.key] = f.value?.toString();
       }
@@ -49,6 +49,35 @@ class _AiActionCardState extends State<AiActionCard> {
     super.dispose();
   }
 
+  void _changed() => setState(() {});
+
+  double _num(String key) => double.tryParse(_text[key]?.text.trim() ?? '') ?? 0;
+
+  /// المطلوب بعد الخصم — يتحدّث مع الكتابة.
+  Widget _net() {
+    final net = _num('price') - _num('discount');
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        net < 0 ? 'الخصم أكبر من السعر' : 'المطلوب بعد الخصم: ${AiActionField.number(net)}',
+        style: TextStyle(fontWeight: FontWeight.w800, color: net < 0 ? AppColors.error : AppColors.success),
+      ),
+    );
+  }
+
+  Future<void> _pickDate(AiActionField f) async {
+    final current = DateTime.tryParse(_selected[f.key] ?? '') ?? DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (d == null || !mounted) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    setState(() => _selected[f.key] = '${d.year}-${two(d.month)}-${two(d.day)}');
+  }
+
   Future<void> _run(Future<void> Function() job) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -59,7 +88,7 @@ class _AiActionCardState extends State<AiActionCard> {
   void _confirm() {
     if (!_formKey.currentState!.validate()) return;
     _run(() => widget.onConfirm({
-          for (final e in _text.entries) e.key: double.parse(e.value.text.trim()),
+          for (final e in _text.entries) e.key: double.tryParse(e.value.text.trim()),
           ..._selected,
         }));
   }
@@ -74,13 +103,27 @@ class _AiActionCardState extends State<AiActionCard> {
 
   Widget _field(AiActionField f) => Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: f.isNumber
+        child: f.isDate
+            ? InkWell(
+                onTap: _busy ? null : () => _pickDate(f),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: f.label,
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                    suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+                  ),
+                  child: Text(_selected[f.key] ?? ''),
+                ),
+              )
+            : f.isNumber
             ? TextFormField(
                 controller: _text[f.key],
                 enabled: !_busy,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: f.label, isDense: true, border: const OutlineInputBorder()),
                 validator: (v) {
+                  if (f.optional && (v ?? '').trim().isEmpty) return null;
                   final n = double.tryParse((v ?? '').trim());
                   if (n == null || n < (f.min ?? 0)) return 'اكتب رقم صحيح';
                   if (f.max != null && n > f.max! + 0.005) return 'أقصى قيمة ${AiActionField.number(f.max!)}';
@@ -126,7 +169,15 @@ class _AiActionCardState extends State<AiActionCard> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(children: [
-              Icon(a.type == 'payment' ? Icons.payments_outlined : Icons.how_to_reg_outlined, color: color, size: 20),
+              Icon(
+                switch (a.type) {
+                  'payment' => Icons.payments_outlined,
+                  'subscription' => Icons.autorenew,
+                  _ => Icons.how_to_reg_outlined,
+                },
+                color: color,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(child: Text(a.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
             ]),
@@ -135,7 +186,10 @@ class _AiActionCardState extends State<AiActionCard> {
             if (a.isPending) ...[
               for (final w in a.warnings)
                 Text('⚠ $w', style: const TextStyle(fontSize: 13, color: AppColors.warning, height: 1.5)),
-              for (final f in a.fields) _field(f),
+              for (final f in a.fields) ...[
+                _field(f),
+                if (a.type == 'subscription' && f.key == 'discount') _net(),
+              ],
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
@@ -154,7 +208,8 @@ class _AiActionCardState extends State<AiActionCard> {
               ]),
             ] else ...[
               if (a.status == 'confirmed')
-                for (final f in a.fields) _line(f.label, f.displayValue),
+                for (final f in a.fields)
+                  _line(f.label, f.optional && f.value == null ? 'كامل' : f.displayValue),
               Text(statusText, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
               if (widget.onReceipt != null)
                 Align(
