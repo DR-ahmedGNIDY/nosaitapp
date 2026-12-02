@@ -100,6 +100,34 @@ void main() {
     ]);
   });
 
+  testWidgets('match card: text required, missing time blocks confirm', (t) async {
+    Map<String, dynamic> match(String? time) => {
+          '_id': 'm$time', 'type': 'match', 'title': 'إضافة مباراة', 'status': 'pending',
+          'fields': [
+            {'key': 'location', 'label': 'المكان', 'kind': 'text', 'value': null, 'min': 2, 'max': 200},
+            {'key': 'time', 'label': 'الساعة', 'kind': 'time', 'value': time},
+          ],
+        };
+    var confirmed = await _pump(t, AiAction.fromJson(match(null)));
+    await t.tap(find.text('تأكيد'));
+    await t.pumpAndSettle();
+    expect(find.text('اكتب المكان'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), 'الصالة');
+    await t.tap(find.text('تأكيد'));
+    await t.pumpAndSettle();
+    expect(find.text('اختار الساعة'), findsOneWidget);
+    expect(confirmed, isEmpty);
+
+    await t.pumpWidget(const SizedBox());
+    confirmed = await _pump(t, AiAction.fromJson(match('17:00')));
+    await t.enterText(find.byType(TextFormField), 'الصالة');
+    await t.tap(find.text('تأكيد'));
+    await t.pumpAndSettle();
+    expect(confirmed, [
+      {'location': 'الصالة', 'time': '17:00'},
+    ]);
+  });
+
   testWidgets('finished cards have no buttons', (t) async {
     for (final s in ['confirmed', 'cancelled', 'failed', 'expired', 'executing']) {
       await _pump(t, _payment(status: s));

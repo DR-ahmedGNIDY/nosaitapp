@@ -68,6 +68,8 @@ class AiActionField {
 
   bool get isNumber => kind == 'number';
   bool get isDate => kind == 'date';
+  bool get isText => kind == 'text';
+  bool get isTime => kind == 'time';
 
   static String number(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
@@ -98,7 +100,7 @@ class AiActionField {
 /// كارت تأكيد: أمر مُقترح لا يُنفَّذ إلا بضغطة المدير (صالح 10 دقائق ولمرة واحدة).
 class AiAction {
   final String id;
-  final String type; // payment | attendance | subscription
+  final String type; // payment | attendance | subscription | freeze | match | match_players
   final String title;
   final List<({String label, String value})> lines;
   final List<AiActionField> fields;

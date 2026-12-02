@@ -28,12 +28,13 @@ class _AiActionCardState extends State<AiActionCard> {
   final _text = <String, TextEditingController>{};
   final _selected = <String, String?>{};
   bool _busy = false;
+  String? _missing;
 
   @override
   void initState() {
     super.initState();
     for (final f in widget.action.fields) {
-      if (f.isNumber) {
+      if (f.isNumber || f.isText) {
         _text[f.key] = TextEditingController(text: f.displayValue)..addListener(_changed);
       } else {
         _selected[f.key] = f.value?.toString();
@@ -78,6 +79,17 @@ class _AiActionCardState extends State<AiActionCard> {
     setState(() => _selected[f.key] = '${d.year}-${two(d.month)}-${two(d.day)}');
   }
 
+  Future<void> _pickTime(AiActionField f) async {
+    final p = (_selected[f.key] ?? '17:00').split(':');
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])),
+    );
+    if (t == null || !mounted) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    setState(() => _selected[f.key] = '${two(t.hour)}:${two(t.minute)}');
+  }
+
   Future<void> _run(Future<void> Function() job) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -87,8 +99,16 @@ class _AiActionCardState extends State<AiActionCard> {
 
   void _confirm() {
     if (!_formKey.currentState!.validate()) return;
+    for (final f in widget.action.fields) {
+      if ((f.isDate || f.isTime) && _selected[f.key] == null) {
+        setState(() => _missing = f.key);
+        return;
+      }
+    }
     _run(() => widget.onConfirm({
-          for (final e in _text.entries) e.key: double.tryParse(e.value.text.trim()),
+          for (final f in widget.action.fields)
+            if (_text[f.key] case final c?)
+              f.key: f.isNumber ? double.tryParse(c.text.trim()) : c.text.trim(),
           ..._selected,
         }));
   }
@@ -103,18 +123,33 @@ class _AiActionCardState extends State<AiActionCard> {
 
   Widget _field(AiActionField f) => Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: f.isDate
+        child: f.isDate || f.isTime
             ? InkWell(
-                onTap: _busy ? null : () => _pickDate(f),
+                onTap: _busy ? null : () => f.isDate ? _pickDate(f) : _pickTime(f),
                 child: InputDecorator(
+                  isEmpty: _selected[f.key] == null,
                   decoration: InputDecoration(
                     labelText: f.label,
                     isDense: true,
                     border: const OutlineInputBorder(),
-                    suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+                    errorText: _missing == f.key && _selected[f.key] == null ? 'اختار ${f.label}' : null,
+                    suffixIcon: Icon(f.isDate ? Icons.calendar_today_outlined : Icons.schedule, size: 18),
                   ),
                   child: Text(_selected[f.key] ?? ''),
                 ),
+              )
+            : f.isText
+            ? TextFormField(
+                controller: _text[f.key],
+                enabled: !_busy,
+                maxLength: f.max?.toInt(),
+                decoration: InputDecoration(
+                  labelText: f.label,
+                  isDense: true,
+                  counterText: '',
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) => (v ?? '').trim().length < (f.min ?? 0) ? 'اكتب ${f.label}' : null,
               )
             : f.isNumber
             ? TextFormField(
@@ -173,6 +208,9 @@ class _AiActionCardState extends State<AiActionCard> {
                 switch (a.type) {
                   'payment' => Icons.payments_outlined,
                   'subscription' => Icons.autorenew,
+                  'freeze' => Icons.ac_unit,
+                  'match' => Icons.sports_outlined,
+                  'match_players' => Icons.group_add_outlined,
                   _ => Icons.how_to_reg_outlined,
                 },
                 color: color,
@@ -209,7 +247,9 @@ class _AiActionCardState extends State<AiActionCard> {
             ] else ...[
               if (a.status == 'confirmed')
                 for (final f in a.fields)
-                  _line(f.label, f.optional && f.value == null ? 'كامل' : f.displayValue),
+                  _line(f.label, f.optional && f.value == null
+                      ? (f.key == 'paid' ? 'كامل' : '—')
+                      : f.displayValue),
               Text(statusText, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
               if (widget.onReceipt != null)
                 Align(
