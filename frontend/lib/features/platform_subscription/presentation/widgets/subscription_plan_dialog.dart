@@ -7,6 +7,8 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/core/constants/platform_pricing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 // ─── نماذج البيانات الثابتة (مطابقة لأسعار صفحة اشتراك النظام) ─────────────────
 
@@ -65,6 +67,8 @@ const _statusOptions = <(String, String)>[
   ('expired', 'منتهٍ'),
 ];
 
+final _ymd = DateFormat('yyyy-MM-dd', 'en');
+
 int _durationIndexFromMonths(int? months) {
   if (months == null) return 3; // سنة افتراضياً
   final i = _durations.indexWhere((d) => d.months == months);
@@ -80,24 +84,37 @@ int? _packageIndexFromMaxPlayers(int? maxPlayers) {
 // ─── نتيجة الاختيار المُعادة إلى الشاشة ────────────────────────────────────────
 
 class SubscriptionPlanResult {
-  /// هل اختار المستخدم باقة قياسية (100/200/300)؟ في وضع التعديل قد يكون false
-  /// عندما يترك الحد الحالي دون تغيير (مثلاً أكاديمية قديمة بحد غير قياسي).
-  final bool packageChosen;
+  /// هل تُرسل المدة؟ في التعديل: فقط إذا تغيّرت فعلاً.
+  final bool sendDuration;
+
+  /// العدد المكتوب (قد يختلف عن الباقة: 300 ← 400)؛ null = بلا تغيير.
   final int? maxPlayers;
+  final int? packageSize;
   final int durationMonths; // 1 | 3 | 6 | 12
   final String plan; // 'month' | 'year'
   final bool playerPortalEnabled;
 
-  /// حالة الاشتراك — تُستخدم في وضع التعديل فقط (null عند التفعيل).
+  /// حالة الاشتراك — في وضع التعديل وفقط إذا تغيّرت.
   final String? status;
 
+  // الدفع وبداية التجديد — في التفعيل فقط.
+  final double? amount;
+  final bool paid;
+  final String? paidOn;
+  final bool fromCurrentEnd;
+
   const SubscriptionPlanResult({
-    required this.packageChosen,
+    required this.sendDuration,
     required this.maxPlayers,
+    this.packageSize,
     required this.durationMonths,
     required this.plan,
     required this.playerPortalEnabled,
     this.status,
+    this.amount,
+    this.paid = false,
+    this.paidOn,
+    this.fromCurrentEnd = false,
   });
 }
 
@@ -116,6 +133,14 @@ Future<SubscriptionPlanResult?> showSubscriptionPlanDialog(
   int? currentDurationMonths,
   bool currentPortalEnabled = false,
   String currentStatus = 'active',
+  int? currentPackageSize,
+
+  /// لم تسجّل اشتراكاً قط: التعديل لا يعرض الباقات (التفعيل هو الطريق).
+  bool neverSubscribed = false,
+  int playerCount = 0,
+
+  /// نهاية الاشتراك المدفوع الساري — يتيح التجديد من بعدها.
+  DateTime? renewFrom,
 }) {
   return showDialog<SubscriptionPlanResult>(
     context: context,
@@ -127,6 +152,10 @@ Future<SubscriptionPlanResult?> showSubscriptionPlanDialog(
       currentDurationMonths: currentDurationMonths,
       currentPortalEnabled: currentPortalEnabled,
       currentStatus: currentStatus,
+      currentPackageSize: currentPackageSize,
+      neverSubscribed: neverSubscribed,
+      playerCount: playerCount,
+      renewFrom: renewFrom,
     ),
   );
 }
@@ -139,6 +168,10 @@ class _SubscriptionPlanDialog extends StatefulWidget {
   final int? currentDurationMonths;
   final bool currentPortalEnabled;
   final String currentStatus;
+  final int? currentPackageSize;
+  final bool neverSubscribed;
+  final int playerCount;
+  final DateTime? renewFrom;
 
   const _SubscriptionPlanDialog({
     required this.academyName,
@@ -148,6 +181,10 @@ class _SubscriptionPlanDialog extends StatefulWidget {
     required this.currentDurationMonths,
     required this.currentPortalEnabled,
     required this.currentStatus,
+    required this.currentPackageSize,
+    required this.neverSubscribed,
+    required this.playerCount,
+    required this.renewFrom,
   });
 
   @override
@@ -160,19 +197,39 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
   late int _selectedDur;
   late bool _portal;
   late String _status;
+  late final String _initialStatus;
+  final _count = TextEditingController();
+  final _amount = TextEditingController();
+  bool _paid = false;
+  DateTime? _paidOn;
+  late bool _fromCurrentEnd = widget.renewFrom != null;
+
+  @override
+  void dispose() {
+    _count.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     // في التفعيل: باقة 200 افتراضياً. في التعديل: الباقة الحالية إن كانت قياسية.
-    _selectedPkg = widget.editMode
-        ? _packageIndexFromMaxPlayers(widget.currentMaxPlayers)
-        : (_packageIndexFromMaxPlayers(widget.currentMaxPlayers) ?? 1);
+    final current = _packageIndexFromMaxPlayers(
+        widget.currentPackageSize ?? widget.currentMaxPlayers);
+    _selectedPkg = widget.editMode ? current : (current ?? 1);
+    // باقة معدّلة (300 ← 400) تحتفظ بعددها عند التجديد.
+    final players = widget.editMode || current != null
+        ? widget.currentMaxPlayers
+        : _packages[_selectedPkg!].maxPlayers;
+    _count.text = '${players ?? ''}';
     _selectedDur = _durationIndexFromMonths(widget.currentDurationMonths);
     _portal = widget.currentPortalEnabled;
     _status = _statusOptions.any((s) => s.$1 == widget.currentStatus)
         ? widget.currentStatus
         : 'active';
+    _initialStatus = _status;
+    _resetAmount();
   }
 
   _Package? get _pkg => _selectedPkg != null ? _packages[_selectedPkg!] : null;
@@ -180,17 +237,61 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
   int get _basePrice => _pkg?.prices[_selectedDur] ?? 0;
   int get _addonPrice => _portal ? _playerAccountsPrice : 0;
 
+  int? get _players => int.tryParse(_count.text);
+  double? get _money => double.tryParse(_amount.text);
+
+  /// أكاديمية لم تشترك: التعديل بلا باقات.
+  bool get _packagesShown => !(widget.editMode && widget.neverSubscribed);
+
+  /// المبلغ يرجع لسعر الجدول عند تغيير الباقة/المدة/الإضافة، ثم يعدّله المستخدم.
+  void _resetAmount() => _amount.text = _pkg == null
+      ? ''
+      : '${widget.pricing.price(_basePrice) + widget.pricing.price(_addonPrice)}';
+
+  void _selectPackage(int i) {
+    if (_selectedPkg == i) return;
+    setState(() {
+      _selectedPkg = i;
+      _count.text = '${_packages[i].maxPlayers}';
+      _resetAmount();
+    });
+  }
+
+  void _setPortal(bool v) => setState(() {
+        _portal = v;
+        _resetAmount();
+      });
+
+  bool get _valid {
+    // حد قديم (0 مثلاً) لم يُلمس لا يمنع حفظ باقي التعديلات.
+    final untouched = widget.editMode && _players == widget.currentMaxPlayers;
+    if (_packagesShown && !untouched && (_players ?? 0) < 1) return false;
+    if (widget.editMode) return true;
+    return _selectedPkg != null && (!_paid || (_money ?? 0) > 0);
+  }
+
   void _confirm() {
-    final chosen = _selectedPkg != null;
+    final months = _durations[_selectedDur].months;
+    final countChanged = _packagesShown &&
+        (_players != widget.currentMaxPlayers ||
+            (_pkg != null && _pkg!.maxPlayers != widget.currentPackageSize));
     Navigator.pop(
       context,
       SubscriptionPlanResult(
-        packageChosen: chosen,
-        maxPlayers: _pkg?.maxPlayers ?? widget.currentMaxPlayers,
-        durationMonths: _durations[_selectedDur].months,
-        plan: _durations[_selectedDur].months == 12 ? 'year' : 'month',
+        sendDuration: !widget.editMode ||
+            (_packagesShown &&
+                _pkg != null &&
+                months != widget.currentDurationMonths),
+        maxPlayers: !widget.editMode || countChanged ? _players : null,
+        packageSize: _pkg?.maxPlayers,
+        durationMonths: months,
+        plan: months == 12 ? 'year' : 'month',
         playerPortalEnabled: _portal,
-        status: widget.editMode ? _status : null,
+        status: widget.editMode && _status != _initialStatus ? _status : null,
+        amount: widget.editMode ? null : _money,
+        paid: !widget.editMode && _paid,
+        paidOn: _paid && _paidOn != null ? _ymd.format(_paidOn!) : null,
+        fromCurrentEnd: !widget.editMode && _fromCurrentEnd,
       ),
     );
   }
@@ -198,8 +299,7 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
   @override
   Widget build(BuildContext context) {
     final accent = _pkg?.color ?? AppColors.primary;
-    // في التفعيل يجب اختيار باقة؛ في التعديل يُسمح بالحفظ دون تغيير الباقة.
-    final canConfirm = widget.editMode || _selectedPkg != null;
+    final canConfirm = _valid;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -220,28 +320,51 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
                       _statusSelector(),
                       const SizedBox(height: 16),
                     ],
-                    const _MiniTitle(
-                        icon: Icons.workspace_premium_outlined,
-                        title: 'اختر الباقة'),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < _packages.length; i++) ...[
-                      _PackageCard(
-                        package: _packages[i],
-                        pricing: widget.pricing,
-                        selected: _selectedPkg == i,
-                        durationIndex: _selectedDur,
-                        onSelect: () => setState(() => _selectedPkg = i),
-                        onDuration: (d) => setState(() => _selectedDur = d),
-                      ),
-                      if (i != _packages.length - 1) const SizedBox(height: 12),
+                    if (!_packagesShown)
+                      const Text(
+                        'الأكاديمية دي لسه مسجّلتش اشتراك. علشان تسجّل لها باقة استخدم زرار "تفعيل اشتراك".',
+                        style:
+                            TextStyle(fontSize: 13, color: AppColors.grey700),
+                      )
+                    else ...[
+                      const _MiniTitle(
+                          icon: Icons.workspace_premium_outlined,
+                          title: 'اختر الباقة'),
+                      const SizedBox(height: 12),
+                      for (var i = 0; i < _packages.length; i++) ...[
+                        _PackageCard(
+                          package: _packages[i],
+                          pricing: widget.pricing,
+                          selected: _selectedPkg == i,
+                          durationIndex: _selectedDur,
+                          onSelect: () => _selectPackage(i),
+                          onDuration: (d) => setState(() {
+                            _selectedDur = d;
+                            _resetAmount();
+                          }),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      const SizedBox(height: 4),
+                      _countField(),
                     ],
-                    if (widget.editMode && _selectedPkg == null) ...[
+                    if (_packagesShown &&
+                        widget.editMode &&
+                        _selectedPkg == null) ...[
                       const SizedBox(height: 12),
                       _legacyHint(),
                     ],
                     const SizedBox(height: 16),
                     _portalCheckbox(accent),
                     const SizedBox(height: 16),
+                    if (!widget.editMode) ...[
+                      if (widget.renewFrom != null) ...[
+                        _renewalStart(),
+                        const SizedBox(height: 16),
+                      ],
+                      _payment(accent),
+                      const SizedBox(height: 16),
+                    ],
                     _summary(accent),
                   ],
                 ),
@@ -306,6 +429,108 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
     );
   }
 
+  Widget _countField() {
+    final tooFew = _players != null && _players! < widget.playerCount;
+    return TextField(
+      key: const Key('playersCount'),
+      controller: _count,
+      keyboardType: TextInputType.number,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(6),
+      ],
+      decoration: InputDecoration(
+        labelText: 'عدد اللاعبين المسموح',
+        helperText: tooFew
+            ? 'تنبيه: الأكاديمية عندها ${widget.playerCount} لاعب، ومش هتقدر تضيف لاعبين جداد'
+            : 'تقدر تغيّر العدد (مثلاً باقة 300 تبقى 400). السعر مش بيتغير لوحده.',
+        helperMaxLines: 2,
+        helperStyle:
+            TextStyle(color: tooFew ? AppColors.error : AppColors.grey600),
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+  }
+
+  Widget _renewalStart() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _MiniTitle(
+            icon: Icons.event_repeat_outlined, title: 'بداية الاشتراك الجديد'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          ChoiceChip(
+            label: Text('بعد الحالي (${_ymd.format(widget.renewFrom!.toLocal())})'),
+            selected: _fromCurrentEnd,
+            onSelected: (_) => setState(() => _fromCurrentEnd = true),
+          ),
+          ChoiceChip(
+            label: const Text('من النهارده'),
+            selected: !_fromCurrentEnd,
+            onSelected: (_) => setState(() => _fromCurrentEnd = false),
+          ),
+        ]),
+        if (!_fromCurrentEnd)
+          const Text('الأيام الباقية في الاشتراك الحالي هتضيع.',
+              style: TextStyle(fontSize: 12, color: AppColors.error)),
+      ],
+    );
+  }
+
+  Widget _payment(Color accent) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _MiniTitle(icon: Icons.payments_outlined, title: 'الدفع'),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('amount'),
+          controller: _amount,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
+          ],
+          decoration: InputDecoration(
+            labelText: 'المبلغ (${widget.pricing.unitShort})',
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        CheckboxListTile(
+          key: const Key('paid'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          activeColor: accent,
+          value: _paid,
+          title: const Text('مدفوع'),
+          subtitle: Text(_paid
+              ? 'هيتحسب في الإيرادات'
+              : 'مش هيتحسب في الإيرادات، وتقدر تعلّمه مدفوع بعدين من السجل'),
+          onChanged: (v) => setState(() => _paid = v ?? false),
+        ),
+        if (_paid)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event),
+            title: Text(
+                'تاريخ الدفع: ${_paidOn == null ? 'النهارده' : _ymd.format(_paidOn!)}'),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _paidOn ?? DateTime.now(),
+                firstDate: DateTime(2024),
+                lastDate: DateTime.now(),
+                locale: const Locale('ar'),
+              );
+              if (picked != null && mounted) setState(() => _paidOn = picked);
+            },
+          ),
+      ],
+    );
+  }
+
   Widget _statusSelector() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,7 +540,12 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
         SegmentedButton<String>(
           segments: [
             for (final s in _statusOptions)
-              ButtonSegment(value: s.$1, label: Text(s.$2)),
+              ButtonSegment(
+                value: s.$1,
+                label: Text(s.$1 == 'active' && widget.neverSubscribed
+                    ? 'تجريبي'
+                    : s.$2),
+              ),
           ],
           selected: {_status},
           showSelectedIcon: false,
@@ -340,7 +570,7 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
           Expanded(
             child: Text(
               'الحد الحالي: ${widget.currentMaxPlayers ?? '-'} لاعب (غير قياسي). '
-              'لن يتغيّر إلا إذا اخترت باقة من الأعلى.',
+              'لن يتغيّر إلا إذا اخترت باقة أو كتبت عدداً جديداً.',
               style: const TextStyle(fontSize: 12, color: AppColors.grey700),
             ),
           ),
@@ -351,7 +581,7 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
 
   Widget _portalCheckbox(Color accent) {
     return InkWell(
-      onTap: () => setState(() => _portal = !_portal),
+      onTap: () => _setPortal(!_portal),
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(10),
@@ -367,7 +597,7 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
               activeColor: accent,
               visualDensity: VisualDensity.compact,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              onChanged: (v) => setState(() => _portal = v ?? false),
+              onChanged: (v) => _setPortal(v ?? false),
             ),
             const SizedBox(width: 4),
             Expanded(
@@ -383,10 +613,8 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
   }
 
   Widget _summary(Color accent) {
-    final maxPlayers = _pkg?.maxPlayers ?? widget.currentMaxPlayers;
-    final pkgLabel = _pkg != null
-        ? 'حتى ${_pkg!.maxPlayers} لاعب'
-        : (maxPlayers != null ? 'حتى $maxPlayers لاعب' : 'لم تُحدَّد');
+    final pkgLabel =
+        _players != null ? 'حتى $_players لاعب' : 'لم تُحدَّد';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -410,7 +638,8 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
           ),
           const SizedBox(height: 10),
           _summaryRow('الباقة المختارة', pkgLabel),
-          _summaryRow('المدة', _durations[_selectedDur].label),
+          if (_packagesShown)
+            _summaryRow('المدة', _durations[_selectedDur].label),
           if (_pkg != null)
             _summaryRow('السعر الأساسي', widget.pricing.format(_basePrice)),
           if (_portal)
@@ -421,7 +650,7 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('الإجمالي',
+                const Text('سعر الجدول',
                     style:
                         TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 Text(widget.pricing.formatSum([_basePrice, _addonPrice]),
@@ -476,6 +705,7 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accent,
                   foregroundColor: AppColors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),

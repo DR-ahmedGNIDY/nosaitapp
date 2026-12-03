@@ -1,10 +1,14 @@
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/core/di/injection_container.dart';
 import 'package:basketball_academy/core/errors/exceptions.dart';
-import 'package:basketball_academy/features/academy/presentation/providers/academy_provider.dart';
+import 'package:basketball_academy/features/attendance/presentation/screens/attendance_roster_screen.dart'
+    show normalizeArabic;
+import 'package:basketball_academy/features/platform_subscription/data/platform_records.dart';
 import 'package:basketball_academy/features/platform_subscription/data/platform_subscription_service.dart';
 import 'package:basketball_academy/features/platform_subscription/presentation/providers/platform_subscription_provider.dart';
+import 'package:basketball_academy/features/platform_subscription/presentation/widgets/platform_revenue_tab.dart';
 import 'package:basketball_academy/features/platform_subscription/presentation/widgets/subscription_plan_dialog.dart';
+import 'package:basketball_academy/features/platform_subscription/presentation/widgets/subscription_records_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,58 +16,181 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 
-/// لوحة إدارة اشتراكات المنصة (Super Admin): عرض/تفعيل/تعديل.
-class PlatformSubscriptionsScreen extends ConsumerWidget {
+/// لوحة اشتراكات المنصة (Super Admin): الأكاديميات، سجل الاشتراكات، الإيرادات.
+class PlatformSubscriptionsScreen extends StatelessWidget {
   const PlatformSubscriptionsScreen({super.key});
 
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('إدارة الاشتراكات'),
+          bottom: const TabBar(tabs: [
+            Tab(text: 'الأكاديميات'),
+            Tab(text: 'سجل الاشتراكات'),
+            Tab(text: 'الإيرادات'),
+          ]),
+        ),
+        body: const TabBarView(children: [
+          AcademySubscriptionsTab(),
+          SubscriptionRecordsTab(),
+          PlatformRevenueTab(),
+        ]),
+      ),
+    );
+  }
+}
+
+/// تصنيف الصف كما حسبه السيرفر (مع احتياط لسيرفر أقدم).
+String subscriptionCategory(Map<String, dynamic> row) =>
+    row['category'] as String? ??
+    (row['subscription'] as Map<String, dynamic>?)?['status'] as String? ??
+    'trial';
+
+/// بحث بالاسم + فلتر التصنيف (null = الكل).
+List<Map<String, dynamic>> filterSubscriptionRows(
+    List<Map<String, dynamic>> rows, String query, String? category) {
+  final q = normalizeArabic(query.trim());
+  return [
+    for (final r in rows)
+      if ((category == null || subscriptionCategory(r) == category) &&
+          normalizeArabic(r['academyName'] as String? ?? '').contains(q))
+        r,
+  ];
+}
+
+/// تبويب الأكاديميات: بحث، فلاتر، تفعيل، تعديل.
+class AcademySubscriptionsTab extends ConsumerStatefulWidget {
+  const AcademySubscriptionsTab({super.key});
+
+  @override
+  ConsumerState<AcademySubscriptionsTab> createState() =>
+      _AcademySubscriptionsTabState();
+}
+
+class _AcademySubscriptionsTabState
+    extends ConsumerState<AcademySubscriptionsTab>
+    with AutomaticKeepAliveClientMixin {
+  final _search = TextEditingController();
+  String? _category;
+
+  // يحفظ البحث والفلتر عند التنقل بين التبويبات.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   static const _statusLabels = {
-    'trial': 'تجريبي',
     'active': 'نشط',
-    'expired': 'منتهٍ',
+    'expired': 'منتهي',
+    'trial': 'تجريبي',
     'suspended': 'معلّق',
+    'legacy': 'قديمة',
   };
   static const _statusColors = {
     'trial': AppColors.warning,
     'active': AppColors.success,
     'expired': AppColors.error,
     'suspended': AppColors.grey500,
+    'legacy': AppColors.primary,
   };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    super.build(context);
     final async = ref.watch(platformSubscriptionsProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('إدارة الاشتراكات')),
-      body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: ElevatedButton(
-            onPressed: () => ref.invalidate(platformSubscriptionsProvider),
-            child: const Text('إعادة المحاولة'),
-          ),
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: ElevatedButton(
+          onPressed: () => ref.invalidate(platformSubscriptionsProvider),
+          child: const Text('إعادة المحاولة'),
         ),
-        data: (rows) {
-          if (rows.isEmpty) {
-            return const Center(child: Text('لا توجد أكاديميات'));
-          }
-          return RefreshIndicator(
-            onRefresh: () async =>
-                ref.invalidate(platformSubscriptionsProvider),
-            child: ListView.separated(
-              padding: EdgeInsets.all(12.r),
-              itemCount: rows.length,
-              separatorBuilder: (_, __) => Gap(10.h),
-              itemBuilder: (context, i) => _card(context, ref, rows[i]),
-            ),
-          );
-        },
       ),
+      data: (rows) {
+        if (rows.isEmpty) {
+          return const Center(child: Text('لا توجد أكاديميات'));
+        }
+        final shown = filterSubscriptionRows(rows, _search.text, _category);
+        return Column(children: [
+          _filters(rows),
+          Expanded(
+            child: shown.isEmpty
+                ? const Center(
+                    child: Text('مفيش أكاديميات بالبحث أو الفلتر ده'))
+                : RefreshIndicator(
+                    onRefresh: () async =>
+                        ref.invalidate(platformSubscriptionsProvider),
+                    child: ListView.separated(
+                      padding: EdgeInsets.all(12.r),
+                      itemCount: shown.length,
+                      separatorBuilder: (_, __) => Gap(10.h),
+                      itemBuilder: (context, i) =>
+                          _card(context, ref, shown[i]),
+                    ),
+                  ),
+          ),
+        ]);
+      },
     );
+  }
+
+  Widget _filters(List<Map<String, dynamic>> rows) {
+    Widget chip(String? key, String label) {
+      final n = filterSubscriptionRows(rows, _search.text, key).length;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: ChoiceChip(
+          label: Text('$label ($n)'),
+          selected: _category == key,
+          onSelected: (_) => setState(() => _category = key),
+        ),
+      );
+    }
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: TextField(
+          controller: _search,
+          decoration: InputDecoration(
+            hintText: 'ابحث باسم الأكاديمية',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () => setState(_search.clear),
+                  ),
+            isDense: true,
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(children: [
+          chip(null, 'الكل'),
+          for (final e in _statusLabels.entries) chip(e.key, e.value),
+        ]),
+      ),
+    ]);
   }
 
   Widget _card(BuildContext context, WidgetRef ref, Map<String, dynamic> row) {
     final sub = row['subscription'] as Map<String, dynamic>?;
-    final status = sub?['status'] as String? ?? 'expired';
+    final status = subscriptionCategory(row);
+    final statusLabel = row['trialEnded'] == true
+        ? 'تجريبي — انتهت التجربة'
+        : _statusLabels[status] ?? status;
     final plan = sub?['plan'] as String?;
     final maxPlayers = (sub?['maxPlayers'] as num?)?.toInt();
     final durationMonths = (sub?['durationMonths'] as num?)?.toInt();
@@ -95,7 +222,7 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
                       .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20.r),
                 ),
-                child: Text(_statusLabels[status] ?? status,
+                child: Text(statusLabel,
                     style: TextStyle(
                         color: _statusColors[status] ?? AppColors.grey500,
                         fontWeight: FontWeight.w700,
@@ -108,7 +235,7 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
             spacing: 16.w,
             runSpacing: 6.h,
             children: [
-              _info('الباقة', _packageLabel(maxPlayers, plan)),
+              _info('الباقة', _packageLabel(sub, maxPlayers, plan)),
               _info('المدة', _durationLabel(durationMonths, plan)),
               _info('اللاعبون', '$playerCount / ${maxPlayers ?? '-'}'),
               if (endDate != null)
@@ -183,8 +310,9 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _updateAi(BuildContext context, WidgetRef ref,
-      Map<String, dynamic> row, {bool? enabled, int? dailyLimit}) async {
+  Future<void> _updateAi(
+      BuildContext context, WidgetRef ref, Map<String, dynamic> row,
+      {bool? enabled, int? dailyLimit}) async {
     try {
       await sl<PlatformSubscriptionService>().setAiAssistant(
         academyId: row['academyId'] as String,
@@ -244,10 +372,10 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
   }
 
   // تسمية الباقة اعتماداً على الحد الأقصى للاعبين (100/200/300 = باقة قياسية).
-  String _packageLabel(int? maxPlayers, String? plan) {
-    if (maxPlayers != null && const [100, 200, 300].contains(maxPlayers)) {
-      return 'باقة $maxPlayers لاعب';
-    }
+  String _packageLabel(
+      Map<String, dynamic>? sub, int? maxPlayers, String? plan) {
+    final size = (sub?['packageSize'] as num?)?.toInt();
+    if (size != null) return platformPackageLabel(size, maxPlayers);
     if (plan == 'trial') return 'تجريبي';
     if (plan == 'legacy') return 'قديم';
     return maxPlayers != null ? '$maxPlayers لاعب' : '-';
@@ -310,12 +438,15 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
     final academyId = row['academyId'] as String;
     final sub = row['subscription'] as Map<String, dynamic>?;
 
-    final currency = await _academyCurrency(ref, academyId);
-    if (!context.mounted) return;
     final result = await showSubscriptionPlanDialog(
       context,
       academyName: row['academyName'] as String? ?? '',
-      academyCurrency: currency,
+      academyCurrency: row['currency'] as String?,
+      currentPackageSize: (sub?['packageSize'] as num?)?.toInt(),
+      playerCount: (row['playerCount'] as num?)?.toInt() ?? 0,
+      renewFrom: subscriptionCategory(row) == 'active'
+          ? DateTime.tryParse(sub?['endDate'] as String? ?? '')
+          : null,
       editMode: false,
       currentMaxPlayers: (sub?['maxPlayers'] as num?)?.toInt(),
       currentDurationMonths: _resolveDurationMonths(sub),
@@ -328,14 +459,22 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
         academyId: academyId,
         plan: result.plan,
         maxPlayers: result.maxPlayers ?? 0,
+        packageSize: result.packageSize,
+        amount: result.amount,
+        paid: result.paid,
+        paidOn: result.paidOn,
+        fromCurrentEnd: result.fromCurrentEnd,
+        requestId: '$academyId-${DateTime.now().microsecondsSinceEpoch}',
         durationMonths: result.durationMonths,
         playerPortalEnabled: result.playerPortalEnabled,
       );
       ref.invalidate(platformSubscriptionsProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('تم تفعيل الاشتراك بنجاح'),
+          SnackBar(
+              content: Text(result.paid
+                  ? 'تم تفعيل الاشتراك واتحسب في الإيرادات'
+                  : 'تم تفعيل الاشتراك (غير مدفوع)'),
               backgroundColor: AppColors.success),
         );
       }
@@ -349,12 +488,13 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
     final academyId = row['academyId'] as String;
     final sub = row['subscription'] as Map<String, dynamic>;
 
-    final currency = await _academyCurrency(ref, academyId);
-    if (!context.mounted) return;
     final result = await showSubscriptionPlanDialog(
       context,
       academyName: row['academyName'] as String? ?? '',
-      academyCurrency: currency,
+      academyCurrency: row['currency'] as String?,
+      currentPackageSize: (sub['packageSize'] as num?)?.toInt(),
+      neverSubscribed: sub['plan'] == 'trial',
+      playerCount: (row['playerCount'] as num?)?.toInt() ?? 0,
       editMode: true,
       currentMaxPlayers: (sub['maxPlayers'] as num?)?.toInt(),
       currentDurationMonths: _resolveDurationMonths(sub),
@@ -366,11 +506,11 @@ class PlatformSubscriptionsScreen extends ConsumerWidget {
     try {
       await sl<PlatformSubscriptionService>().update(
         academyId: academyId,
-        // نُرسل الباقة/الحد/المدة فقط إذا اختار المستخدم باقة قياسية —
-        // وإلا نُبقي القيم الحالية (لا نكسر الأكاديميات ذات الحد غير القياسي).
-        plan: result.packageChosen ? result.plan : null,
-        maxPlayers: result.packageChosen ? result.maxPlayers : null,
-        durationMonths: result.packageChosen ? result.durationMonths : null,
+        // نُرسل ما تغيّر فقط؛ غير ذلك يبقى كما هو على السيرفر.
+        plan: result.sendDuration ? result.plan : null,
+        durationMonths: result.sendDuration ? result.durationMonths : null,
+        maxPlayers: result.maxPlayers,
+        packageSize: result.maxPlayers == null ? null : result.packageSize,
         status: result.status,
         playerPortalEnabled: result.playerPortalEnabled,
       );
@@ -508,7 +648,9 @@ class _AiAssistantRow extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('$dailyLimit/يوم',
                     style: TextStyle(
-                        color: color, fontWeight: FontWeight.w700, fontSize: 11.sp)),
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.sp)),
                 Gap(3.w),
                 Icon(Icons.edit, size: 12.sp, color: color),
               ]),
@@ -523,16 +665,5 @@ class _AiAssistantRow extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// عملة الأكاديمية لعرض الأسعار بالجنيه (مصر) أو بالدولار (غيرها) في نافذة
-/// التفعيل. عند فشل الجلب نرجع null فتُعرض أسعار مصر (الافتراضي).
-Future<String?> _academyCurrency(WidgetRef ref, String academyId) async {
-  try {
-    final academy = await ref.read(academyByIdProvider(academyId).future);
-    return academy.currency;
-  } catch (_) {
-    return null;
   }
 }
