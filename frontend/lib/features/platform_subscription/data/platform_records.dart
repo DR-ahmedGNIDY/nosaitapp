@@ -1,7 +1,48 @@
 import 'package:basketball_academy/core/constants/platform_pricing.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 double? _num(dynamic v) => (v as num?)?.toDouble();
+
+/// خانة المبلغ: تقبل الأرقام العربية (٤٥٠) وتحوّلها، وعلامة عشرية واحدة.
+/// بدونها كانت الأرقام العربية تُحذف ويبقى سعر الجدول في الخانة.
+class AmountInputFormatter extends TextInputFormatter {
+  const AmountInputFormatter();
+
+  static String normalize(String text) {
+    final out = StringBuffer();
+    var dot = false;
+    for (final r in text.runes) {
+      var c = r;
+      if (c >= 0x0660 && c <= 0x0669) c -= 0x0660 - 0x30; // ٠-٩
+      if (c >= 0x06F0 && c <= 0x06F9) c -= 0x06F0 - 0x30; // ۰-۹
+      if (c == 0x066B || c == 0x2C) c = 0x2E; // ٫ و , ← .
+      if (c >= 0x30 && c <= 0x39) {
+        out.writeCharCode(c);
+      } else if (c == 0x2E && !dot) {
+        dot = true;
+        out.writeCharCode(c);
+      }
+    }
+    return out.toString();
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final text = normalize(newValue.text);
+    if (text == newValue.text) return newValue;
+    final end = newValue.selection.end;
+    final caret = end < 0
+        ? text.length
+        : normalize(newValue.text.substring(0, end.clamp(0, newValue.text.length)))
+            .length;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: caret),
+    );
+  }
+}
 
 String platformMoney(num amount, String currency) {
   final n = NumberFormat('#,##0.##', 'en').format(amount);

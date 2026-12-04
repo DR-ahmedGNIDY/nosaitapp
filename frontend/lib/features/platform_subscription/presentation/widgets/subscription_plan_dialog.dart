@@ -6,6 +6,7 @@
 // [SubscriptionPlanResult]، وتتولى الشاشة استدعاء نفس الـ API الحالية.
 import 'package:basketball_academy/core/constants/app_colors.dart';
 import 'package:basketball_academy/core/constants/platform_pricing.dart';
+import 'package:basketball_academy/features/platform_subscription/data/platform_records.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -202,6 +203,9 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
   final _amount = TextEditingController();
   bool _paid = false;
   DateTime? _paidOn;
+
+  /// كتب المستخدم مبلغاً بنفسه: لا يُستبدل بسعر الجدول عند تغيير الاختيارات.
+  bool _amountEdited = false;
   late bool _fromCurrentEnd = widget.renewFrom != null;
 
   @override
@@ -243,10 +247,17 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
   /// أكاديمية لم تشترك: التعديل بلا باقات.
   bool get _packagesShown => !(widget.editMode && widget.neverSubscribed);
 
-  /// المبلغ يرجع لسعر الجدول عند تغيير الباقة/المدة/الإضافة، ثم يعدّله المستخدم.
-  void _resetAmount() => _amount.text = _pkg == null
+  String get _tablePrice => _pkg == null
       ? ''
       : '${widget.pricing.price(_basePrice) + widget.pricing.price(_addonPrice)}';
+
+  /// المبلغ يتبع سعر الجدول عند تغيير الباقة/المدة/الإضافة — إلا إذا كتبه
+  /// المستخدم بنفسه، فيبقى كما كتبه.
+  void _resetAmount({bool force = false}) {
+    if (_amountEdited && !force) return;
+    _amountEdited = false;
+    _amount.text = _tablePrice;
+  }
 
   void _selectPackage(int i) {
     if (_selectedPkg == i) return;
@@ -489,14 +500,24 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
           key: const Key('amount'),
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
-          ],
+          inputFormatters: const [AmountInputFormatter()],
           decoration: InputDecoration(
             labelText: 'المبلغ (${widget.pricing.unitShort})',
+            helperText: _amountEdited
+                ? 'المبلغ ده هو اللي هيتسجل، حتى لو غيّرت الباقة أو المدة'
+                : 'سعر الجدول — اكتب المبلغ اللي اتفقت عليه لو مختلف',
+            helperMaxLines: 2,
             border: const OutlineInputBorder(),
+            suffixIcon: _amountEdited && _amount.text != _tablePrice
+                ? IconButton(
+                    key: const Key('resetAmount'),
+                    tooltip: 'رجّع سعر الجدول',
+                    icon: const Icon(Icons.restart_alt),
+                    onPressed: () => setState(() => _resetAmount(force: true)),
+                  )
+                : null,
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _amountEdited = true),
         ),
         CheckboxListTile(
           key: const Key('paid'),
@@ -660,6 +681,15 @@ class _SubscriptionPlanDialogState extends State<_SubscriptionPlanDialog> {
                         color: accent)),
               ],
             ),
+            if (!widget.editMode) ...[
+              const SizedBox(height: 6),
+              _summaryRow(
+                'المبلغ اللي هيتسجل',
+                _money == null
+                    ? 'غير محدد'
+                    : '${NumberFormat('#,##0.##', 'en').format(_money)} ${widget.pricing.unitShort}',
+              ),
+            ],
           ],
         ],
       ),

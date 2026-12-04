@@ -789,9 +789,7 @@ class _DesktopDashboardContent extends ConsumerWidget {
                   ],
                 ],
                 _DesktopStatsGrid(
-                    stats: dashState.stats,
-                    currencyLabel: currencyLabel,
-                    columns: columns),
+                    stats: dashState.stats, currencyLabel: currencyLabel),
                 const SizedBox(height: 16),
 
                 const AcademySubscriptionBanner(),
@@ -997,9 +995,7 @@ class _DesktopSectionTitle extends StatelessWidget {
 class _DesktopStatsGrid extends StatelessWidget {
   final DashboardStatsEntity? stats;
   final String currencyLabel;
-  final int columns;
-  const _DesktopStatsGrid(
-      {required this.stats, required this.currencyLabel, required this.columns});
+  const _DesktopStatsGrid({required this.stats, required this.currencyLabel});
 
   @override
   Widget build(BuildContext context) {
@@ -1088,11 +1084,12 @@ class _DesktopStatsGrid extends StatelessWidget {
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 1.7,
+      // ارتفاع ثابت (يتبع حجم الخط فقط) حتى لا تكبر البطاقة مع عرض الشاشة
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 280,
+        mainAxisExtent: 36 + MediaQuery.textScalerOf(context).scale(48),
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
       ),
       itemCount: cards.length,
       itemBuilder: (_, i) => _DesktopStatCard(data: cards[i]),
@@ -1111,7 +1108,7 @@ class _DesktopStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
@@ -1124,39 +1121,49 @@ class _DesktopStatCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               color: data.bg,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(data.icon, color: data.color, size: 18),
+            child: Icon(data.icon, color: data.color, size: 21),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                data.value,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.grey900,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // المبالغ الطويلة تصغر بدل أن تُقطع
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    data.value,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      height: 1.35,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.grey900,
+                    ),
+                    maxLines: 1,
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                data.label,
-                style: const TextStyle(fontSize: 11, color: AppColors.grey500),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+                Text(
+                  data.label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: AppColors.grey500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ],
       ),

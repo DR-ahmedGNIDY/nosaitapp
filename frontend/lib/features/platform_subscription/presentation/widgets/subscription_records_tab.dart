@@ -6,7 +6,6 @@ import 'package:basketball_academy/core/errors/exceptions.dart';
 import 'package:basketball_academy/features/platform_subscription/data/platform_records.dart';
 import 'package:basketball_academy/features/platform_subscription/data/platform_subscription_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 final _ymd = DateFormat('yyyy-MM-dd', 'en');
@@ -359,7 +358,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
           TextField(
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.]'))],
+            inputFormatters: const [AmountInputFormatter()],
             decoration: InputDecoration(
               labelText: 'المبلغ (${r.currency == 'USD' ? r'$' : 'جنيه'})',
               helperText: r.amount == null && r.suggestedPrice != null

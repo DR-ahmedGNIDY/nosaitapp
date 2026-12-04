@@ -194,7 +194,10 @@ void main() {
     await t.enterText(find.byKey(const Key('playersCount')), '400');
     await t.ensureVisible(find.byKey(const Key('amount')));
     await t.enterText(find.byKey(const Key('amount')), '450');
-    await tapText(t, find.byKey(const Key('paid')));
+    // الخانة المركّزة ترجع للشاشة بعد تغيّر الشكل؛ نقفل الكيبورد زي المستخدم.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    await tapText(t, find.descendant(of: find.byKey(const Key('paid')), matching: find.byType(Checkbox)));
     await tapText(t, find.text('تفعيل الاشتراك'));
     expect(service.activated, {
       'maxPlayers': 400,
@@ -203,6 +206,39 @@ void main() {
       'paid': true,
       'fromCurrentEnd': true,
     });
+  });
+
+  testWidgets('a typed amount survives later changes; Arabic digits work', (t) async {
+    await open(t);
+    await tapText(t, find.text('تفعيل اشتراك').first);
+    await t.ensureVisible(find.byKey(const Key('amount')));
+    await t.enterText(find.byKey(const Key('amount')), '٣٥٠');
+    await t.pumpAndSettle();
+    // تغيير المدة والإضافة بعد كتابة المبلغ كان يرجّعه لسعر الجدول.
+    await tapText(t, find.text('3 أشهر'));
+    await tapText(t, find.textContaining('تفعيل حسابات اللاعبين'));
+    expect(find.text('350 جنيه'), findsWidgets);
+    await tapText(t, find.descendant(of: find.byKey(const Key('paid')), matching: find.byType(Checkbox)));
+    await tapText(t, find.text('تفعيل الاشتراك'));
+    expect(service.activated!['amount'], 350.0);
+    expect(service.activated!['paid'], isTrue);
+  });
+
+  testWidgets('reset button brings back the table price', (t) async {
+    await open(t);
+    await tapText(t, find.text('تفعيل اشتراك').first);
+    await t.ensureVisible(find.byKey(const Key('amount')));
+    await t.enterText(find.byKey(const Key('amount')), '1');
+    await t.pumpAndSettle();
+    await tapText(t, find.byKey(const Key('resetAmount')));
+    await tapText(t, find.text('تفعيل الاشتراك'));
+    expect(service.activated!['amount'], 400.0);
+  });
+
+  test('AmountInputFormatter normalizes digits and keeps one dot', () {
+    expect(AmountInputFormatter.normalize('١٢٣٫٥'), '123.5');
+    expect(AmountInputFormatter.normalize('۴۵۰'), '450');
+    expect(AmountInputFormatter.normalize('1,2.3.4a'), '1.234');
   });
 
   testWidgets('activate without paid sends paid=false with the table price', (t) async {
@@ -216,7 +252,7 @@ void main() {
   testWidgets('paid needs an amount', (t) async {
     await open(t);
     await tapText(t, find.text('تفعيل اشتراك').first);
-    await tapText(t, find.byKey(const Key('paid')));
+    await tapText(t, find.descendant(of: find.byKey(const Key('paid')), matching: find.byType(Checkbox)));
     await t.enterText(find.byKey(const Key('amount')), '');
     await t.pumpAndSettle();
     await tapText(t, find.text('تفعيل الاشتراك'));
